@@ -39,7 +39,7 @@ import { buildPerformanceScores, type PerformanceScoreRow } from "../../../lib/e
 const AI_RULE_VERSION = "decision-support-v13";
 
 interface AnalyticsData {
-  seasonalData: { month: string; visitors: number; guestCheckIns: number; guestNights: number }[];
+  seasonalData: { month: string; visitors: number; guestCheckIns: number; guestNights: number; comparisonVisitors?: number; comparisonGuestCheckIns?: number }[];
   visitorOrigins: VisitorOriginMetric[];
   originSummary: ReturnType<typeof buildVisitorOriginMetrics>;
   performancePeriods: Record<string, PerformanceInputWithMode[]>;
@@ -584,13 +584,22 @@ export default function Analytics() {
       }])
     );
 
+    const comparisonMonthlyData = Object.fromEntries(
+      aggregateMonthlyMetrics(comparisonVisitors, comparisonAccommodations, 0, 0, { startDate: comparisonRange.startDate, endDate: comparisonRange.endDate }, todayInManila()).map((item) => [item.month, {
+        visitors: item.dayTourVisitors,
+        guestCheckIns: item.guestCheckIns,
+      }])
+    );
     const sortedMonthKeys = Object.keys(monthlyData).sort();
     const calendarMonthKeys = Array.from({ length: 12 }, (_, index) => `${selectedYear}-${String(index + 1).padStart(2, "0")}`);
-    const seasonalData = calendarMonthKeys.map((key) => ({
+    const comparisonMonthKeys = Array.from({ length: 12 }, (_, index) => `${comparisonYear}-${String(index + 1).padStart(2, "0")}`);
+    const seasonalData = calendarMonthKeys.map((key, index) => ({
       month: monthlyData[key]?.label || monthLabel(`${key}-01`),
       visitors: monthlyData[key]?.visitors || 0,
       guestCheckIns: monthlyData[key]?.guestCheckIns || 0,
       guestNights: monthlyData[key]?.guestNights || 0,
+      comparisonVisitors: comparisonMonthlyData[comparisonMonthKeys[index]]?.visitors || 0,
+      comparisonGuestCheckIns: comparisonMonthlyData[comparisonMonthKeys[index]]?.guestCheckIns || 0,
     }));
 
     const visitorsByEstablishment: Record<string, { id: string; name: string; visitors: number; monthly: Record<string, number>; reportCounts: Record<string, number> }> = {};
@@ -1265,6 +1274,7 @@ export default function Analytics() {
         <div className="flex flex-col gap-3 border-b border-gray-200 pb-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Tourism Trends and Seasonal Patterns ({getAnalyticsYearRange(selectedYear).label})</h3>
+            <p className="mt-1 text-xs text-slate-600"><span className="font-semibold text-[#193364]">Selected: {selectedYear}</span> vs <span className="font-semibold text-[#B7791F]">Comparison: {comparisonYear}</span> · solid lines are selected-period values; dashed lines are comparison-period values.</p>
             {anomalyMarkers.length > 0 && <p className="mt-1 text-xs font-medium text-red-700">Red markers identify periods with verified unusual declines. Review the related finding below for the evidence.</p>}
           </div>
           {panelFilter("Filter this chart")}
@@ -1303,6 +1313,16 @@ export default function Analytics() {
                 activeDot={{ r: 5 }}
                 name="Visitors"
               />
+              <Area
+                type="monotone"
+                dataKey="comparisonVisitors"
+                stroke="#B7791F"
+                strokeDasharray="6 4"
+                fill="none"
+                dot={false}
+                activeDot={{ r: 4 }}
+                name={`Visitors (${comparisonYear})`}
+              />
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "dayTourVisitors").map((item) => (
                 <ReferenceDot key={`day-tour-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B42318" stroke="#fff" strokeWidth={2} isFront label={{ value: "Drop", position: "top", offset: 14, fill: "#B42318", fontSize: 11, fontWeight: 700 }} />
               ))}
@@ -1315,6 +1335,16 @@ export default function Analytics() {
                 dot={{ r: 3, strokeWidth: 1, fill: "#D69A3A" }}
                 activeDot={{ r: 5 }}
                 name="Guest check-ins"
+              />
+              <Area
+                type="monotone"
+                dataKey="comparisonGuestCheckIns"
+                stroke="#8A5A12"
+                strokeDasharray="6 4"
+                fill="none"
+                dot={false}
+                activeDot={{ r: 4 }}
+                name={`Guest check-ins (${comparisonYear})`}
               />
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "overnightGuestCheckIns").map((item) => (
                 <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B42318" stroke="#fff" strokeWidth={2} isFront label={{ value: "Drop", position: "top", offset: 14, fill: "#B42318", fontSize: 11, fontWeight: 700 }} />
@@ -1338,8 +1368,9 @@ export default function Analytics() {
             <h3 className="text-lg font-semibold text-gray-900">Visitor Origins & Actual Growth</h3>
             <p className="mt-1 text-xs text-gray-500">Known-origin share excludes unknown origins; growth compares the selected period with its configured comparable period.</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <select value={originScopeFilter} onChange={(event) => setOriginScopeFilter(event.target.value as OriginScope | "ALL")} className="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-xs" aria-label="Filter domestic or international visitor origins">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+            {panelFilter("Visitor origins filters")}
+            <select value={originScopeFilter} onChange={(event) => setOriginScopeFilter(event.target.value as OriginScope | "ALL")} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" aria-label="Filter domestic or international visitor origins">
               <option value="ALL">Domestic & international</option><option value="Domestic">Domestic</option><option value="International">International</option>
             </select>
           </div>
@@ -1365,6 +1396,7 @@ export default function Analytics() {
       </div>
 
       <div id="analytics-performance">
+        <div className="mb-3 flex justify-end">{panelFilter("Performance filters")}</div>
         <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate}`} comparisonLabel={data.comparisonLabel} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} />
       </div>
 
