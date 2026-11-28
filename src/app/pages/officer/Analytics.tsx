@@ -894,6 +894,10 @@ export default function Analytics() {
             {activeEstablishments.map((establishment) => <label key={establishment.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-slate-700 hover:bg-slate-50"><input type="checkbox" checked={selectedEstablishmentIds.includes(establishment.id)} onChange={(event) => setSelectedEstablishmentIds(event.target.checked ? [...selectedEstablishmentIds, establishment.id] : selectedEstablishmentIds.filter((id) => id !== establishment.id))} /> <span className="truncate">{establishment.name}</span></label>)}
           </div>
         </details>
+        <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Compare with</p>
+        <select value={comparisonYear} onChange={(event) => setComparisonYear(event.target.value)} aria-label="Select comparison year" className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">
+          {analyticsYears.map((year) => <option key={year} value={year}>{year}</option>)}
+        </select>
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">{label}</p>
         <ReportPeriodFilter value={analyticsPeriod} availableYears={analyticsYears.map(Number)} onChange={setAnalyticsPeriod} className="w-full sm:w-auto" />
       </div>
