@@ -528,6 +528,21 @@ const insertResults = async (supabaseAdmin, results, scope, establishmentId, req
   if (cacheError) throw new Error('Unable to save generated insight cache');
 };
 
+const generatePerformanceResult = async (apiKey, evidence) => {
+  const prompt = `You are an evidence-bound municipal tourism decision-support assistant. Return JSON only with keys headline, summary, drivers, recommendations, limitations. Use only the supplied evidence. Do not invent causes or claim customer service, marketing quality, profitability, legal compliance, or visitor motivation unless explicitly measured. If customer-service evidence is absent, say it cannot be determined. Treat simulated ratings as simulated and never as genuine public feedback. Recommendations must be operational next steps tied to listed metrics. Evidence: ${JSON.stringify(evidence)}`;
+  const result = await generateContentWithFallback(apiKey, prompt);
+  const parsed = jsonObject(result.response.text());
+  const list = (value, max) => (Array.isArray(value) ? value : []).map((item) => clean(item)).filter(Boolean).slice(0, max);
+  return {
+    headline: clean(parsed.headline || parsed.title, 'Performance comparison insight').slice(0, 180),
+    summary: clean(parsed.summary || parsed.description).slice(0, 700),
+    drivers: list(parsed.drivers, 4),
+    recommendations: list(parsed.recommendations || parsed.recommended_actions, 4),
+    limitations: list(parsed.limitations || parsed.data_limitations, 5),
+    generatedBy: `Gemini · evidence-bound (${result.modelName})`,
+  };
+};
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
   try {
@@ -555,6 +570,13 @@ export default async function handler(req, res) {
     if (!isOfficer(profile) && !isStaff(profile, establishmentStatus)) return sendJson(res, 403, { error: 'AI insights are not available for this account' });
     if (!rateLimit(userData.user.id)) return sendJson(res, 429, { error: 'Too many AI requests. Please try again later.' });
     const body = await readBody(req);
+    if (body.scope === 'performance') {
+      if (!isOfficer(profile)) return sendJson(res, 403, { error: 'Performance AI is available to municipal officers only' });
+      if (!body.evidence || typeof body.evidence !== 'object') return sendJson(res, 400, { error: 'Performance evidence is required' });
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) return sendJson(res, 503, { error: 'Performance AI is not configured' });
+      return sendJson(res, 200, await generatePerformanceResult(apiKey, body.evidence));
+    }
     const scope = body.scope === 'establishment' ? 'establishment' : body.scope === 'municipality' ? 'municipality' : null;
     const requestId = String(body.request_id || '').trim() || crypto.randomUUID();
     const analysisPeriod = normalizeAnalysisPeriod(body.analysis_period);

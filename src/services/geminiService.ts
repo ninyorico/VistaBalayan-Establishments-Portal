@@ -57,10 +57,10 @@ export const geminiService = {
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
     const accessToken = sessionData.session?.access_token
     if (sessionError || !accessToken) throw new Error('Your session expired. Please sign in again.')
-    const response = await fetch('/api/generate-performance-insights', {
+    const response = await fetch('/api/generate-insights', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify({ evidence }),
+      body: JSON.stringify({ scope: 'performance', evidence }),
     })
     const result = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(result.error || 'Performance AI generation failed')
