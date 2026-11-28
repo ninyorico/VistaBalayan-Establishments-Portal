@@ -21,6 +21,7 @@ import { aggregateMonthlyMetrics, coverageConfidence } from "../../../lib/touris
 import DataState from "../../components/DataState";
 import { PageHero } from "../../components/vista/PolishedShell";
 import EstablishmentPerformanceDashboard, { type PerformanceInputWithMode } from "../../components/vista/EstablishmentPerformanceDashboard";
+import type { PerformanceComparisonEvidence } from "../../components/vista/PerformanceDecisionSupport";
 import { useDominantAxisTableScroll } from "../../../hooks/useDominantAxisTableScroll";
 import { AiAnomalyCard, AiRecommendationCard, type AiDecisionSupport } from "../../components/vista/AiInsightsDesign";
 import { MAX_AI_ITEMS } from "../../../lib/aiInsights";
@@ -43,6 +44,7 @@ interface AnalyticsData {
   originSummary: ReturnType<typeof buildVisitorOriginMetrics>;
   performancePeriods: Record<string, PerformanceInputWithMode[]>;
   performanceScores: PerformanceScoreRow[];
+  performanceComparisonEvidence: PerformanceComparisonEvidence[];
   peakSeason: { month: string; activity: number; visitors: number; guestCheckIns: number; growth: number };
   topOrigin: { location: string; percentage: number };
   growthRate: number | null;
@@ -261,6 +263,7 @@ export default function Analytics() {
     originSummary: buildVisitorOriginMetrics([], { currentTotalVisitors: 0, previousTotalVisitors: 0 }),
     performancePeriods: {},
     performanceScores: [],
+    performanceComparisonEvidence: [],
     peakSeason: { month: "", activity: 0, visitors: 0, guestCheckIns: 0, growth: 0 },
     topOrigin: { location: "", percentage: 0 },
     growthRate: null,
@@ -795,6 +798,20 @@ export default function Analytics() {
       };
     });
     const performanceScores = buildPerformanceScores(performanceScoreInputs);
+    const comparisonExpectedReports = Math.max(0, daysInRange(comparisonRange.startDate, comparisonRange.endDate));
+    const performanceComparisonEvidence: PerformanceComparisonEvidence[] = establishments.flatMap((establishment) => {
+      const mode = getEstablishmentReportingMode(establishment);
+      const rows: PerformanceComparisonEvidence[] = [];
+      if (mode === "visitor" || mode === "both") {
+        const source = performanceComparisonVisitors.filter((item) => item.establishment_id === establishment.id);
+        rows.push({ id: establishment.id, name: establishment.name, category: "daytour", visitors: source.length ? source.reduce((sum, item) => sum + Number(item.total_guests || 0), 0) : null, reportingCoverage: comparisonExpectedReports > 0 ? Math.min(100, (new Set(source.map((item) => item.report_date.slice(0, 10))).size / comparisonExpectedReports) * 100) : null });
+      }
+      if (mode === "accommodation" || mode === "both") {
+        const source = performanceComparisonAccommodations.filter((item) => item.establishment_id === establishment.id);
+        rows.push({ id: establishment.id, name: establishment.name, category: "overnight", visitors: source.length ? source.reduce((sum, item) => sum + Number(item.total_check_ins || 0), 0) : null, reportingCoverage: comparisonExpectedReports > 0 ? Math.min(100, (new Set(source.map((item) => item.report_date.slice(0, 10))).size / comparisonExpectedReports) * 100) : null });
+      }
+      return rows;
+    });
 
     setData({
       seasonalData,
@@ -802,6 +819,7 @@ export default function Analytics() {
       originSummary: originMetrics,
       performancePeriods,
       performanceScores,
+      performanceComparisonEvidence,
       peakSeason: {
         month: monthlyData[peakKey]?.label || "N/A",
         activity: monthlyData[peakKey]?.visitors || 0,
@@ -1343,7 +1361,7 @@ export default function Analytics() {
       </div>
 
       <div id="analytics-performance">
-        <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate}`} performanceScores={data.performanceScores} />
+        <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate}`} comparisonLabel={data.comparisonLabel} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} />
       </div>
 
     </div>

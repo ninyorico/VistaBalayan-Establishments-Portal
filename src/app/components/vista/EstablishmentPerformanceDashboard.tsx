@@ -5,6 +5,7 @@ import { classifyPerformance } from "../../../lib/performanceClassification";
 import type { PerformanceScoreRow } from "../../../lib/establishmentPerformanceScores";
 import type { ReportingMode } from "../../../lib/establishmentReportForms";
 import { useDominantAxisTableScroll } from "../../../hooks/useDominantAxisTableScroll";
+import PerformanceDecisionSupport, { type PerformanceComparisonEvidence } from "./PerformanceDecisionSupport";
 
 type Category = "daytour" | "overnight";
 export type PerformanceInputWithMode = {
@@ -20,7 +21,9 @@ type Props = {
   periods: Record<string, PerformanceInputWithMode[]>;
   activePeriodKey: string;
   activePeriodLabel: string;
+  comparisonLabel: string;
   performanceScores?: PerformanceScoreRow[];
+  comparisonEvidence?: PerformanceComparisonEvidence[];
 };
 
 const categoryLabels: Record<Category, string> = { daytour: "Day Tour", overnight: "Accommodation" };
@@ -29,7 +32,7 @@ const classificationLabels: Record<PerformanceClassification, string> = {
 };
 const segmentColors = ["#527CB0", "#9580B9", "#29846C", "#D49B42"];
 
-export default function EstablishmentPerformanceDashboard({ periods, activePeriodKey, activePeriodLabel, performanceScores = [] }: Props) {
+export default function EstablishmentPerformanceDashboard({ periods, activePeriodKey, activePeriodLabel, comparisonLabel, performanceScores = [], comparisonEvidence = [] }: Props) {
   const [category, setCategory] = useState<Category>("daytour");
   const [query, setQuery] = useState("");
   const [eligibilityFilter, setEligibilityFilter] = useState<"ALL" | "ELIGIBLE" | "WITHHELD">("ALL");
@@ -81,6 +84,7 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
       </div>
 
       {eligibleRows.length > 0 && <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(18rem,0.7fr)]"><div className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-sm"><div className="flex items-center gap-2"><BarChart3 className="h-4 w-4 text-[#29846C]" /><h4 className="font-semibold text-[#183153]">Weighted score composition</h4></div><p className="mt-1 text-xs text-[#64748B]">Fixed 0–100 scale; segments are weighted points: volume 30, growth 20, satisfaction 35, reporting 15.</p><div className="mt-4 space-y-3">{chartRows.map((row) => { const score = row.score!; const parts = [score.volumeScore! * .3, score.growthScore! * .2, score.satisfactionScore! * .35, score.completenessScore! * .15]; return <button type="button" key={`bar-${row.id}`} onClick={() => setSelectedId(row.id)} className="block w-full text-left"><div className="mb-1 flex justify-between text-xs font-semibold text-[#334155]"><span>{row.name}</span><span>{score.score!.toFixed(2)}</span></div><div className="flex h-5 overflow-hidden rounded bg-[#E2E8F0]">{parts.map((part, index) => <span key={index} style={{ width: `${part}%`, backgroundColor: segmentColors[index] }} title={`${part.toFixed(2)} weighted points`} />)}</div></button>; })}</div><div className="mt-4 flex flex-wrap gap-3 text-[11px] text-[#64748B]">{["Volume (30)", "Growth (20)", "Satisfaction (35)", "Reporting (15)"].map((label, index) => <span key={label}><i className="mr-1 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: segmentColors[index] }} />{label}</span>)}</div></div><SelectedDetails row={selected} score={selectedScore} periodLabel={activePeriodLabel} /></div>}
+      <PerformanceDecisionSupport scores={performanceScores} comparisonEvidence={comparisonEvidence} periodLabel={activePeriodLabel} comparisonLabel={comparisonLabel} category={category} />
       {eligibleRows.length === 0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><strong>No eligible composite score is available for this cohort and period.</strong><p className="mt-1">Scores are withheld when volume, comparable growth, eligible ratings, or reporting completeness is missing or unreliable. Individual indicators remain visible in the table.</p></div>}
     </section>
   );
