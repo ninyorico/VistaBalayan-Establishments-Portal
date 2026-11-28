@@ -84,6 +84,29 @@ type AnalyticsDemoRatingRow = {
   is_simulated: boolean;
 };
 
+type AnalyticsDemoVisitorReport = {
+  establishment_id: string;
+  report_date: string;
+  total_guests: number | null;
+  residence_type: string | null;
+  place_of_residence: string | null;
+  reporting_year: number;
+  simulation_label: string;
+  is_simulated: boolean;
+};
+
+type AnalyticsDemoAccommodationReport = {
+  establishment_id: string;
+  report_date: string;
+  total_rooms: number | null;
+  total_occupied_rooms: number | null;
+  total_check_ins: number | null;
+  total_guest_nights: number | null;
+  reporting_year: number;
+  simulation_label: string;
+  is_simulated: boolean;
+};
+
 type VisitorReport = {
   establishment_id: string;
   report_date: string;
@@ -375,6 +398,26 @@ export default function Analytics() {
     const demoRatingQuery = selectedEstablishmentId
       ? supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentId).eq("reporting_year", Number(selectedYear))
       : supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("reporting_year", Number(selectedYear));
+    const demoVisitorQuery = selectedEstablishmentIds.length === 1
+      ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentIds[0]).eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
+      : selectedEstablishmentIds.length > 1
+        ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").in("establishment_id", selectedEstablishmentIds).eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
+        : supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate);
+    const demoComparisonVisitorQuery = selectedEstablishmentIds.length === 1
+      ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentIds[0]).eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
+      : selectedEstablishmentIds.length > 1
+        ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").in("establishment_id", selectedEstablishmentIds).eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
+        : supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate);
+    const demoAccommodationQuery = selectedEstablishmentIds.length === 1
+      ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentIds[0]).eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
+      : selectedEstablishmentIds.length > 1
+        ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").in("establishment_id", selectedEstablishmentIds).eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
+        : supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate);
+    const demoComparisonAccommodationQuery = selectedEstablishmentIds.length === 1
+      ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentIds[0]).eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
+      : selectedEstablishmentIds.length > 1
+        ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").in("establishment_id", selectedEstablishmentIds).eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
+        : supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate);
 
     const [
       { data: establishmentData, error: establishmentError },
@@ -386,6 +429,10 @@ export default function Analytics() {
       aiInsightResult,
       feedbackSummaryResult,
       demoRatingResult,
+      demoVisitorResult,
+      demoComparisonVisitorResult,
+      demoAccommodationResult,
+      demoComparisonAccommodationResult,
       availableYearsResult,
     ] = await Promise.all([
       supabase
@@ -420,6 +467,10 @@ export default function Analytics() {
       scopedAiInsightQuery,
       feedbackSummaryQuery,
       demoRatingQuery,
+      demoVisitorQuery,
+      demoComparisonVisitorQuery,
+      demoAccommodationQuery,
+      demoComparisonAccommodationQuery,
       fetchAvailableReportYears(),
     ]);
 
@@ -446,6 +497,14 @@ export default function Analytics() {
     if (availableYearsResult.length > 0) setAvailableYears(availableYearsResult);
     const visitors = (visitorData || []) as unknown as VisitorReport[];
     const accommodations = (accommodationData || []) as unknown as AccommodationReport[];
+    const demoVisitors = (demoVisitorResult.data || []) as unknown as AnalyticsDemoVisitorReport[];
+    const demoComparisonVisitors = (demoComparisonVisitorResult.data || []) as unknown as AnalyticsDemoVisitorReport[];
+    const demoAccommodations = (demoAccommodationResult.data || []) as unknown as AnalyticsDemoAccommodationReport[];
+    const demoComparisonAccommodations = (demoComparisonAccommodationResult.data || []) as unknown as AnalyticsDemoAccommodationReport[];
+    const performanceVisitors: VisitorReport[] = [...visitors, ...demoVisitors];
+    const performanceComparisonVisitors: VisitorReport[] = [...((comparisonVisitorResult.data || []) as unknown as VisitorReport[]), ...demoComparisonVisitors];
+    const performanceAccommodations: AccommodationReport[] = [...accommodations, ...demoAccommodations];
+    const performanceComparisonAccommodations: AccommodationReport[] = [...((comparisonAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoComparisonAccommodations];
     const comparisonVisitors = (comparisonVisitorResult.data || []) as unknown as VisitorReport[];
     const comparisonAccommodations = (comparisonAccommodationResult.data || []) as unknown as AccommodationReport[];
     const currentVisitorTotals = new Map<string, number>();
@@ -693,19 +752,19 @@ export default function Analytics() {
       const mode = getEstablishmentReportingMode(establishment);
       const rows: PerformanceInputWithMode[] = [];
       if (mode === "visitor" || mode === "both") {
-        const hasReport = visitors.some((item) => item.establishment_id === establishment.id);
-        rows.push({ id: establishment.id, name: establishment.name, serviceType: mode, category: "daytour", visitorCount: hasReport ? visitors.filter((item) => item.establishment_id === establishment.id).reduce((sum, item) => sum + Number(item.total_guests || 0), 0) : null });
+        const hasReport = performanceVisitors.some((item) => item.establishment_id === establishment.id);
+        rows.push({ id: establishment.id, name: establishment.name, serviceType: mode, category: "daytour", visitorCount: hasReport ? performanceVisitors.filter((item) => item.establishment_id === establishment.id).reduce((sum, item) => sum + Number(item.total_guests || 0), 0) : null });
       }
       if (mode === "accommodation" || mode === "both") {
-        const hasReport = accommodations.some((item) => item.establishment_id === establishment.id);
-        rows.push({ id: establishment.id, name: establishment.name, serviceType: mode, category: "overnight", visitorCount: hasReport ? accommodations.filter((item) => item.establishment_id === establishment.id).reduce((sum, item) => sum + Number(item.total_check_ins || 0), 0) : null });
+        const hasReport = performanceAccommodations.some((item) => item.establishment_id === establishment.id);
+        rows.push({ id: establishment.id, name: establishment.name, serviceType: mode, category: "overnight", visitorCount: hasReport ? performanceAccommodations.filter((item) => item.establishment_id === establishment.id).reduce((sum, item) => sum + Number(item.total_check_ins || 0), 0) : null });
       }
       return rows;
     });
     performancePeriods[activePerformanceKey] = activePerformanceRows;
     const performanceScoreInputs = activePerformanceRows.map((row) => {
-      const sourceRows = row.category === "daytour" ? visitors : accommodations;
-      const comparisonRows = row.category === "daytour" ? comparisonVisitors : comparisonAccommodations;
+      const sourceRows = row.category === "daytour" ? performanceVisitors : performanceAccommodations;
+      const comparisonRows = row.category === "daytour" ? performanceComparisonVisitors : performanceComparisonAccommodations;
       const currentRows = sourceRows.filter((item) => item.establishment_id === row.id);
       const priorRows = comparisonRows.filter((item) => item.establishment_id === row.id);
       const currentValue = currentRows.reduce((sum, item) => sum + Number(row.category === "daytour" ? (item as VisitorReport).total_guests || 0 : (item as AccommodationReport).total_check_ins || 0), 0);
