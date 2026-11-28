@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   AreaChart,
   Area,
@@ -281,6 +281,8 @@ export default function Analytics() {
     },
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
   const currentDate = new Date();
   const [analyticsPeriod, setAnalyticsPeriod] = useState<ReportPeriodSelection>({ type: "year", year: currentDate.getFullYear(), month: currentDate.getMonth(), quarter: Math.floor(currentDate.getMonth() / 3) + 1, week: 1 });
   const selectedYear = String(analyticsPeriod.year);
@@ -299,11 +301,22 @@ export default function Analytics() {
 
 
   useEffect(() => {
-    fetchAnalytics();
+    // Scope checkboxes can be clicked in quick succession. Debounce the
+    // expensive Supabase fan-out so the page does not reload once per click.
+    const timer = window.setTimeout(() => {
+      fetchAnalytics();
+    }, hasLoadedRef.current ? 250 : 0);
+    return () => window.clearTimeout(timer);
   }, [analyticsPeriod, comparisonYear, selectedEstablishmentIds]);
 
   const fetchAnalytics = async () => {
-    setLoading(true);
+    if (hasLoadedRef.current) {
+      // Keep the current dashboard visible while a filter refreshes instead
+      // of replacing the whole page with the loading state.
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     const selectedRange = getEffectivePeriodRange(analyticsPeriod);
     const comparisonPeriod = getComparisonPeriod(analyticsPeriod, Number(comparisonYear));
     const comparisonRange = getEffectivePeriodRange(comparisonPeriod);
@@ -858,7 +871,9 @@ export default function Analytics() {
       multipleDecline: analysisResult.multipleDecline,
     });
 
+    hasLoadedRef.current = true;
     setLoading(false);
+    setRefreshing(false);
   };
 
   const refreshAiInsights = async () => {
@@ -1233,6 +1248,11 @@ export default function Analytics() {
         compact
       >
       </PageHero>
+      {refreshing && (
+        <div className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800" role="status" aria-live="polite">
+          <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Updating analytics for the selected scope…
+        </div>
+      )}
 
       <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-6" data-analytics-kpi-row="mobile-one-row">
         <div className="flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white p-2.5 shadow-sm sm:p-5 lg:min-h-[164px] lg:p-6">
