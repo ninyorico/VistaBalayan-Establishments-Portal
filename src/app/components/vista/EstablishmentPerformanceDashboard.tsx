@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ClipboardCheck, Search, Star, TrendingUp, Trophy, Users, type LucideIcon } from "lucide-react";
+import { Search } from "lucide-react";
 import type { PerformanceClassification } from "../../../lib/performanceClassification";
 import { classifyPerformance } from "../../../lib/performanceClassification";
 import type { PerformanceScoreRow } from "../../../lib/establishmentPerformanceScores";
@@ -92,12 +92,12 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
       </div>
 
       <div className="analytics-performance-indicators" aria-label="Performance indicator weights">
-        <Indicator label="Performance indicators" value="100%" helper="Total weight" emphasis />
-        <Indicator label="Visitors" value="30%" helper="Volume" icon={Users} tone="blue" progress={30} />
-        <Indicator label="Growth" value="20%" helper="Comparable period" icon={TrendingUp} tone="violet" progress={20} />
-        <Indicator label="Rating" value="35%" helper="Eligible ratings" icon={Star} tone="teal" progress={35} />
-        <Indicator label="Reporting" value="15%" helper="Completeness" icon={ClipboardCheck} tone="gold" progress={15} />
-        <Indicator label="Overall performance score" value={averageScore === null ? "N/A" : averageScore.toFixed(2)} helper={`${eligibleRows.length} eligible`} icon={Trophy} tone="blue" progress={averageScore} emphasis />
+        <Indicator label="Total indicator weight" value="100%" helper="Allocated across four indicators" emphasis />
+        <Indicator label="Visitors" value="30%" helper="Volume weight" />
+        <Indicator label="Growth" value="20%" helper="Comparable-period weight" />
+        <Indicator label="Rating" value="35%" helper="Eligible-rating weight" />
+        <Indicator label="Reporting" value="15%" helper="Completeness weight" />
+        <Indicator label="Overall performance score" value={averageScore === null ? "N/A" : `${averageScore.toFixed(2)} / 100`} helper={`${eligibleRows.length} eligible establishments`} emphasis />
       </div>
 
       <div className="analytics-ranking-shell">
@@ -121,6 +121,6 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
   );
 }
 
-function Indicator({ label, value, helper, icon: Icon, tone = "blue", progress, emphasis = false }: { label: string; value: string; helper: string; icon?: LucideIcon; tone?: "blue" | "violet" | "teal" | "gold"; progress?: number | null; emphasis?: boolean }) {
-  return <div className={`analytics-indicator-card is-${tone}${emphasis ? " is-emphasis" : ""}`}>{Icon && <span className="analytics-indicator-icon"><Icon aria-hidden="true" /></span>}<div><span>{label}</span><strong>{value}</strong><small>{helper}</small>{progress != null && <span className="analytics-indicator-track" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} /></span>}</div></div>;
+function Indicator({ label, value, helper, emphasis = false }: { label: string; value: string; helper: string; emphasis?: boolean }) {
+  return <div className={`analytics-indicator-card${emphasis ? " is-emphasis" : ""}`}><div><span>{label}</span><strong>{value}</strong><small>{helper}</small></div></div>;
 }

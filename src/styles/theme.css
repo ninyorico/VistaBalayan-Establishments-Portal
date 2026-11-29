@@ -1872,3 +1872,99 @@ input {
     grid-template-columns: 1fr;
   }
 }
+
+/* Revised analytics layout corrections: content-led heights and consistent
+   control/card spacing, while preserving the full-width performance AI row. */
+@media (min-width: 900px) {
+  .analytics-page .analytics-origins-section,
+  .analytics-page .analytics-performance-section {
+    display: block;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible;
+  }
+
+  .analytics-page .analytics-origins-section .analytics-table-shell {
+    min-height: 0;
+    max-height: none !important;
+    flex: none;
+    overflow-x: auto;
+    overflow-y: visible;
+  }
+
+  .analytics-page .analytics-performance-lower {
+    min-height: 0;
+    flex: none;
+    overflow: visible;
+  }
+
+  .analytics-page .analytics-decision-support {
+    height: auto;
+    overflow: visible;
+    padding: .8rem !important;
+  }
+
+  .analytics-page .analytics-decision-stack {
+    gap: .65rem;
+  }
+
+  .analytics-page .analytics-decision-block {
+    padding: .7rem .8rem !important;
+  }
+
+  .analytics-page .analytics-decision-block p {
+    font-size: .68rem;
+    line-height: 1.45;
+  }
+
+  .analytics-page .analytics-decision-block p:last-child {
+    -webkit-line-clamp: 3;
+  }
+
+  .analytics-page .analytics-ranking-shell td {
+    height: auto;
+    min-height: 2rem;
+    padding-top: .32rem;
+    padding-bottom: .32rem;
+  }
+
+  .analytics-page .analytics-ranking-shell td strong {
+    overflow: visible;
+    line-height: 1.25;
+    text-overflow: clip;
+    white-space: normal;
+  }
+}
+
+@media (min-width: 1100px) {
+  .analytics-page .analytics-trends-grid {
+    grid-template-columns: minmax(0, 1.9fr) minmax(20rem, 1fr);
+    gap: 1rem;
+  }
+
+  .analytics-page .analytics-trends-grid > * {
+    min-width: 0;
+  }
+
+  .analytics-page .analytics-chart-column > .analytics-inset {
+    overflow: hidden;
+  }
+}
+
+.analytics-page [aria-label="Tourism pattern filter"] button[aria-pressed="true"] {
+  background: var(--analytics-violet) !important;
+  color: white !important;
+  box-shadow: inset 3px 3px 6px rgba(54,49,160,.34), inset -3px -3px 6px rgba(255,255,255,.18) !important;
+}
+
+.analytics-page .analytics-origin-kpis .analytics-mini-card strong {
+  color: var(--analytics-text);
+  font-size: 1.2rem;
+  line-height: 1.1;
+}
+
+.analytics-page .analytics-table-shell th {
+  color: var(--analytics-text) !important;
+  font-weight: 800 !important;
+}
