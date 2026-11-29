@@ -13,7 +13,7 @@ import {
   ReferenceDot,
   ResponsiveContainer,
 } from "recharts";
-import { Globe2, Plane, RefreshCw, TrendingUp, Users } from "lucide-react";
+import { CalendarDays, Globe2, MapPin, Plane, RefreshCw, TrendingDown, TrendingUp, Users } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import { getEstablishmentReportingMode, type ReportingMode } from "../../../lib/establishmentReportForms";
 import { formatResidencePlace } from "../../../lib/reporting";
@@ -1257,6 +1257,25 @@ export default function Analytics() {
           <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Updating analytics for the selected scope…
         </div>
       )}
+
+      <section className="analytics-overview-kpis" aria-label="Analytics overview">
+        <article className="analytics-overview-kpi is-peak">
+          <div className="analytics-overview-kpi-heading"><span>Peak Visitor Month</span><CalendarDays aria-hidden="true" /></div>
+          <strong>{data.peakSeason.month || "N/A"}</strong>
+          <p>{data.peakSeason.visitors.toLocaleString()} day-tour visitors</p>
+          <small>{data.peakSeason.visitors.toLocaleString()} day-tour visitors · {data.peakSeason.guestCheckIns.toLocaleString()} guest check-ins</small>
+        </article>
+        <article className="analytics-overview-kpi is-origin">
+          <div className="analytics-overview-kpi-heading"><span>Top Origin</span><MapPin aria-hidden="true" /></div>
+          <strong>{data.topOrigin.location || "N/A"}</strong>
+          <p>{data.topOrigin.percentage.toFixed(1)}% of known-origin visitors</p>
+        </article>
+        <article className={`analytics-overview-kpi is-growth ${data.growthRate !== null && data.growthRate >= 0 ? "is-positive" : "is-negative"}`}>
+          <div className="analytics-overview-kpi-heading"><span>Latest Growth</span>{data.growthRate !== null && data.growthRate >= 0 ? <TrendingUp aria-hidden="true" /> : <TrendingDown aria-hidden="true" />}</div>
+          <strong>{data.growthRate === null ? "N/A" : `${data.growthRate >= 0 ? "+" : ""}${data.growthRate.toFixed(1)}%`}</strong>
+          <p>Month over month</p>
+        </article>
+      </section>
 
       <div id="analytics-trends" className="analytics-viewport-section analytics-neumorphic-section rounded-[2rem] p-4 sm:p-5 lg:p-6">
         <div className="analytics-section-header flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
