@@ -1413,7 +1413,7 @@ export default function Analytics() {
         </div>}
       </div>
 
-      <div id="analytics-performance" className="analytics-viewport-section">
+      <div className="analytics-viewport-section analytics-performance-viewport">
         <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate}`} comparisonLabel={data.comparisonLabel} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} establishments={availableEstablishments} />
       </div>
 
