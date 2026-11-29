@@ -59,9 +59,6 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
   const safePage = Math.min(page, pageCount - 1);
   const visibleRows = rankedRows.slice(safePage * pageSize, safePage * pageSize + pageSize);
   const eligibleRows = rankedRows.filter((row) => row.score?.eligible && row.score?.score !== null);
-  const averageScore = eligibleRows.length ? eligibleRows.reduce((sum, row) => sum + (row.score?.score || 0), 0) / eligibleRows.length : null;
-  const averageRating = eligibleRows.length ? eligibleRows.reduce((sum, row) => sum + (row.score?.averageRating || 0), 0) / eligibleRows.length : null;
-  const withheldCount = scoreRows.filter((row) => !row.eligible).length;
 
   return (
     <section id="analytics-performance" className="analytics-performance-section analytics-neumorphic-section rounded-[2rem] p-4 sm:p-5 lg:p-6" aria-labelledby="establishment-performance-title">
@@ -91,15 +88,6 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
         <span className="analytics-effective-period">Effective period: {activePeriodLabel}</span>
       </div>
 
-      <div className="analytics-performance-indicators" aria-label="Performance indicator weights">
-        <Indicator label="Total indicator weight" value="100%" helper="Allocated across four indicators" emphasis />
-        <Indicator label="Visitors" value="30%" helper="Volume weight" />
-        <Indicator label="Growth" value="20%" helper="Comparable-period weight" />
-        <Indicator label="Rating" value="35%" helper="Eligible-rating weight" />
-        <Indicator label="Reporting" value="15%" helper="Completeness weight" />
-        <Indicator label="Overall performance score" value={averageScore === null ? "N/A" : `${averageScore.toFixed(2)} / 100`} helper={`${eligibleRows.length} eligible establishments`} emphasis />
-      </div>
-
       <div className="analytics-ranking-shell">
         <div className="analytics-ranking-header">
           <div><h4>Overall Performance Ranking</h4><p className="sr-only">Rankings use the unchanged reference cohort; search and pagination do not renormalize scores.</p></div>
@@ -119,8 +107,4 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
       {eligibleRows.length === 0 && <div className="analytics-empty-score"><strong>No eligible composite score is available for this cohort and period.</strong><p>Scores are withheld when volume, comparable growth, eligible ratings, or reporting completeness is missing or unreliable. Individual indicators remain visible in the table.</p></div>}
     </section>
   );
-}
-
-function Indicator({ label, value, helper, emphasis = false }: { label: string; value: string; helper: string; emphasis?: boolean }) {
-  return <div className={`analytics-indicator-card${emphasis ? " is-emphasis" : ""}`}><div><span>{label}</span><strong>{value}</strong><small>{helper}</small></div></div>;
 }

@@ -949,7 +949,12 @@ export default function Analytics() {
     return (
       <div className={`analytics-panel-filter ${section === "trends" ? "is-trends" : "is-origins"} flex w-full min-w-0 flex-col items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-2`}>
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Scope</p>
-        <details className="group relative w-full sm:w-64">
+        {section === "origins" ? (
+          <select value={originEstablishmentIds[0] || ""} onChange={(event) => { setOriginEstablishmentIds(event.target.value ? [event.target.value] : []); setOriginPage(0); }} aria-label="Filter visitor origins by establishment" className="analytics-origin-establishment min-h-10 w-full min-w-0 rounded-lg px-3 py-2 text-sm">
+            <option value="">All establishments</option>
+            {activeEstablishments.map((establishment) => <option key={establishment.id} value={establishment.id}>{establishment.name}</option>)}
+          </select>
+        ) : <details className="group relative w-full sm:w-64">
           <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-700 shadow-sm [&::-webkit-details-marker]:hidden">
             <span className="truncate">{scopeLabel}</span><span aria-hidden="true" className="ml-2 text-slate-400 transition group-open:rotate-180">▾</span>
           </summary>
@@ -957,11 +962,13 @@ export default function Analytics() {
             <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"><input type="checkbox" checked={ids.length === 0} onChange={() => setIds([])} /> All establishments</label>
             {activeEstablishments.map((establishment) => <label key={establishment.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-slate-700 hover:bg-slate-50"><input type="checkbox" checked={ids.includes(establishment.id)} onChange={(event) => setIds(event.target.checked ? [...ids, establishment.id] : ids.filter((id) => id !== establishment.id))} /> <span className="truncate">{establishment.name}</span></label>)}
           </div>
-        </details>
-        <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Compare with</p>
-        <select value={comparisonYear} onChange={(event) => setComparisonYear(event.target.value)} aria-label="Select comparison year" className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">
-          {analyticsYears.map((year) => <option key={year} value={year}>{year}</option>)}
-        </select>
+        </details>}
+        {section === "trends" && <>
+          <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Compare with</p>
+          <select value={comparisonYear} onChange={(event) => setComparisonYear(event.target.value)} aria-label="Select comparison year" className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">
+            {analyticsYears.map((year) => <option key={year} value={year}>{year}</option>)}
+          </select>
+        </>}
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">{section === "origins" ? "Period" : label}</p>
         <p className="analytics-period-selection-label shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{periodSelectionLabel}</p>
         <ReportPeriodFilter value={analyticsPeriod} availableYears={analyticsYears.map(Number)} onChange={setAnalyticsPeriod} className={`analytics-period-filter period-${analyticsPeriod.type} w-full sm:w-auto`} />
@@ -1432,7 +1439,7 @@ export default function Analytics() {
               <p className="mt-1 text-xs text-gray-500">Known-origin share excludes unknown origins; growth compares the selected period with its configured comparable period.</p>
             </div>
           </div>
-          <div className="analytics-origins-filterbar mt-3" role="group" aria-label="Visitor origins filters">
+          <div className={`analytics-origins-filterbar period-${analyticsPeriod.type} mt-3`} role="group" aria-label="Visitor origins filters">
             {panelFilter("Visitor origins filters", "origins")}
             <label htmlFor="analytics-origin-type" className="analytics-origin-type-label">Origin type</label>
             <select id="analytics-origin-type" value={originScopeFilter} onChange={(event) => { setOriginScopeFilter(event.target.value as OriginScope | "ALL"); setOriginPage(0); }} className="analytics-origin-type-select min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
@@ -1448,10 +1455,10 @@ export default function Analytics() {
           <div className="analytics-mini-card is-international"><span className="analytics-kpi-icon"><Plane aria-hidden="true" /></span><div><p>International share</p><strong>{data.originSummary.currentKnownVisitors > 0 ? `${((filteredOriginRows.filter((row) => row.scope === "International").reduce((sum, row) => sum + row.currentVisitors, 0) / data.originSummary.currentKnownVisitors) * 100).toFixed(1)}%` : "N/A"}</strong><span>Known-origin visitors</span></div></div>
         </div>
         <div ref={originsTableRef} className="analytics-table-shell mt-4 max-h-[24rem] overflow-auto overscroll-contain touch-pan-x [-webkit-overflow-scrolling:touch]" aria-label="Visitor origins table">
-          <table className="w-full min-w-[52rem] table-fixed">
-            <colgroup><col className="w-[7%]" /><col className="w-[20%]" /><col className="w-[14%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[9%]" /><col className="w-[11%]" /></colgroup>
+          <table className="w-full min-w-[45rem] table-fixed">
+            <colgroup><col className="w-[8%]" /><col className="w-[20%]" /><col className="w-[15%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[18%]" /></colgroup>
             <thead className="sticky top-0 z-10 bg-gray-50 border-b border-gray-200"><tr>
-              {['Rank', 'Origin', 'Scope', 'Current', 'Prior', 'Change', 'Share', 'Share (Distribution)'].map((label) => <th key={label} className="px-2 py-2 text-left text-[9px] font-semibold uppercase tracking-wider text-gray-700 sm:px-3 sm:py-3 sm:text-xs">{label}</th>)}
+              {['Rank', 'Origin', 'Scope', 'Current', 'Prior', 'Change', 'Share'].map((label) => <th key={label} className="px-2 py-2 text-left text-[9px] font-semibold uppercase tracking-wider text-gray-700 sm:px-3 sm:py-3 sm:text-xs">{label}</th>)}
             </tr></thead>
             <tbody className="divide-y divide-gray-200">
               {visibleOriginRows.length > 0 ? visibleOriginRows.map((origin, index) => <tr key={`${origin.scope}-${origin.origin}`} className="hover:bg-gray-50">
@@ -1461,9 +1468,8 @@ export default function Analytics() {
                 <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.currentVisitors.toLocaleString()}</td>
                 <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.previousVisitors.toLocaleString()}</td>
                 <td className="px-2 py-2 text-xs font-medium sm:px-3 sm:py-2"><span className={`analytics-origin-change ${origin.absoluteChange >= 0 ? "is-positive" : "is-negative"}`}>{origin.absoluteChange >= 0 ? "+" : ""}{origin.absoluteChange.toLocaleString()}</span></td>
-                <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.marketShare.toFixed(1)}%</td>
-                <td className="px-2 py-2 sm:px-3 sm:py-2"><div className="h-2 min-w-12 overflow-hidden rounded-full bg-[#D5DCE5]" aria-label={`${origin.marketShare.toFixed(1)} percent distribution`}><span className="block h-full rounded-full bg-[#193364]" style={{ width: `${Math.min(100, Math.max(0, origin.marketShare))}%` }} /></div></td>
-              </tr>) : <tr><td colSpan={8} className="px-6 py-8 text-center text-gray-500">No visitor-origin data matches the selected filter.</td></tr>}
+                <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2"><div className="flex items-center gap-2"><span className="shrink-0 tabular-nums">{origin.marketShare.toFixed(1)}%</span><div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#D5DCE5]" aria-hidden="true"><span className="block h-full rounded-full bg-[#193364]" style={{ width: `${Math.min(100, Math.max(0, origin.marketShare))}%` }} /></div></div></td>
+              </tr>) : <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">No visitor-origin data matches the selected filter.</td></tr>}
             </tbody>
           </table>
         </div>

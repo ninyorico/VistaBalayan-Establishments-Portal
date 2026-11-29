@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import type { PerformanceScoreRow } from '../../../lib/establishmentPerformanceScores';
 import { geminiService } from '../../../services/geminiService';
 
@@ -109,7 +109,6 @@ export default function PerformanceDecisionSupport({ scores, comparisonEvidence,
     <div className="analytics-decision-stack mt-2 grid grid-cols-1 gap-2">
       <div className="analytics-decision-block is-finding rounded-lg border border-violet-100 bg-white/80"><p className="text-[11px] font-semibold text-violet-800">Key finding</p><p className="mt-1 text-xs text-[#334155]">{displayed.headline}. {displayed.summary}</p></div>
       <div className="analytics-decision-block is-action rounded-lg border border-emerald-100 bg-white/80"><p className="text-[11px] font-semibold text-emerald-800">Recommended action</p><p className="mt-1 text-xs text-[#334155]">{displayed.recommendations[0] || "No evidence-bound action is available."}</p></div>
-      <div className="analytics-decision-block is-limitation rounded-lg border border-amber-200 bg-amber-50"><div className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" /><div><p className="text-[11px] font-semibold text-amber-800">Evidence limitation</p><p className="mt-1 text-xs text-amber-900">{displayed.limitations[0] || "No additional evidence limitation was supplied."}</p></div></div></div>
     </div>
     {error && <p className="mt-3 text-xs font-medium text-rose-700">{error} Showing the deterministic evidence summary instead.</p>}
     {result?.generatedBy && <p className="mt-3 text-right text-[10px] font-semibold uppercase tracking-wide text-violet-700">{result.generatedBy}</p>}
