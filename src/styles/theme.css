@@ -1860,9 +1860,10 @@ input {
   }
 }
 
-@media (min-width: 900px) and (min-height: 700px) and (max-height: 850px) {
+@media (min-width: 900px) and (max-height: 850px) {
   .analytics-page #analytics-trends {
-    height: calc(100dvh - 8rem) !important;
+    height: calc(100dvh - clamp(6.5rem, 16dvh, 8rem)) !important;
+    min-height: 0 !important;
     max-height: none;
   }
 
