@@ -2515,6 +2515,21 @@ input {
 .analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.period-custom {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
+.analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.is-comparing {
+  grid-template-columns: minmax(6.5rem, .75fr) minmax(0, 2fr) !important;
+}
+.analytics-page .analytics-panel-filter.is-trends .analytics-comparison-controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35rem;
+}
+.analytics-page .analytics-panel-filter.is-trends .analytics-comparison-controls:has(select:nth-of-type(3)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 560px) {
+  .analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.is-comparing {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
 
 .analytics-page .analytics-panel-filter.is-trends summary,
 .analytics-page .analytics-panel-filter.is-trends select,
@@ -2697,3 +2712,112 @@ input {
 .analytics-page .analytics-ai-panel [class~="text-sky-700"],
 .analytics-page .analytics-ai-panel [class~="text-sky-600"] { color: var(--analytics-brand) !important; }
 .analytics-page .analytics-ai-panel [class~="border-sky-200"] { border-color: rgba(25,51,100,.25) !important; }
+
+/* Keep pattern choices in the same navy family as Refresh AI analysis. */
+.analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] button.analytics-pattern-button {
+  border-color: #193364 !important;
+  background: #193364 !important;
+  color: #fff !important;
+  box-shadow: 0 2px 5px rgba(25,51,100,.16) !important;
+}
+.analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] button.analytics-pattern-button.is-active {
+  border-color: #0E5A72 !important;
+  background: #193364 !important;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.3), 0 0 0 2px #0E5A72 !important;
+}
+.analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] button.analytics-pattern-button:focus-visible {
+  outline: 3px solid #0E5A72;
+  outline-offset: 3px;
+}
+
+/* Equal track widths align both seven-column tables without resizing cards. */
+.analytics-page .analytics-ranking-shell table {
+  table-layout: fixed;
+  min-width: 56rem;
+}
+.analytics-page .analytics-ranking-shell th,
+.analytics-page .analytics-ranking-shell td,
+.analytics-page .analytics-table-shell th,
+.analytics-page .analytics-table-shell td {
+  overflow-wrap: anywhere;
+}
+.analytics-page .analytics-ranking-shell td:not(:nth-child(2)) { white-space: normal; }
+
+/* Constrain shimmer to individual data wells; never overlay filters or navigation. */
+.analytics-page .analytics-loading-anchor { position: relative; isolation: isolate; }
+.analytics-page .analytics-module-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  padding: .75rem;
+  overflow: hidden;
+  border-radius: .75rem;
+  background: rgba(232,237,242,.97);
+  box-shadow: inset 3px 3px 7px rgba(163,177,198,.2);
+}
+.analytics-page .analytics-skeleton-line {
+  width: 100%;
+  height: 2.5rem;
+  flex: none;
+  border-radius: .75rem;
+  background: linear-gradient(100deg, #cbd5e1 20%, #eef2f7 42%, #cbd5e1 64%);
+  background-size: 240% 100%;
+  animation: analytics-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.analytics-page .analytics-skeleton-line.is-chart { flex: 1; min-height: 0; height: auto; }
+.analytics-page .analytics-skeleton-line.is-row { height: 2.3rem; }
+.analytics-page .analytics-skeleton-line.is-row:last-child { width: 82%; }
+.analytics-page .analytics-module-skeleton.is-compact .is-row { flex: 1; min-height: 0; height: auto; width: 100%; }
+@keyframes analytics-skeleton-shimmer { to { background-position-x: -240%; } }
+@media (prefers-reduced-motion: reduce) {
+  .analytics-page .analytics-skeleton-line { animation: none; }
+}
+
+/* Keep all filtered ranking rows in a bounded, keyboard-accessible scroll region. */
+.analytics-page .analytics-ranking-scroll {
+  max-height: 12rem;
+  overflow-x: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #a3b1c6 transparent;
+  scrollbar-width: thin;
+}
+.analytics-page .analytics-ranking-shell table {
+  min-width: 56rem;
+  table-layout: fixed;
+}
+.analytics-page .analytics-ranking-shell th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.analytics-page .analytics-ranking-shell td strong {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.analytics-page .analytics-ranking-scroll:focus-visible {
+  outline: 2px solid var(--analytics-brand);
+  outline-offset: -2px;
+}
+.analytics-page .analytics-decision-headline {
+  color: var(--analytics-text);
+  font-weight: 800;
+}
+.analytics-page .analytics-decision-action-text {
+  margin-top: .35rem;
+  color: #184b47;
+  font-size: .76rem;
+  font-weight: 650;
+  line-height: 1.6;
+}
+.analytics-page .analytics-decision-block.is-finding {
+  border-left: 3px solid var(--analytics-brand) !important;
+}
+.analytics-page .analytics-decision-block.is-action {
+  border-left: 3px solid #16775f !important;
+}

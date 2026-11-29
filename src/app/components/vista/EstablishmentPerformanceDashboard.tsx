@@ -7,6 +7,7 @@ import type { ReportingMode } from "../../../lib/establishmentReportForms";
 import { getEstablishmentReportingMode } from "../../../lib/establishmentReportForms";
 import { useDominantAxisTableScroll } from "../../../hooks/useDominantAxisTableScroll";
 import { getReportWeekLabel, monthNames, type ReportPeriodSelection, type ReportPeriodType } from "../../../lib/reportPeriod";
+import AnalyticsSkeleton from "../AnalyticsSkeleton";
 import PerformanceDecisionSupport, { type PerformanceComparisonEvidence } from "./PerformanceDecisionSupport";
 
 type Category = "daytour" | "overnight";
@@ -30,21 +31,27 @@ type Props = {
   period: ReportPeriodSelection;
   availableYears: number[];
   onPeriodChange: (period: ReportPeriodSelection) => void;
+  loading?: boolean;
 };
 
 const categoryLabels: Record<Category, string> = { daytour: "Day Tour", overnight: "Accommodation" };
 const classificationLabels: Record<PerformanceClassification, string> = {
   HIGH: "High Volume", MODERATE: "Moderate Volume", LOW: "Low Volume", INSUFFICIENT_DATA: "Insufficient Data",
 };
-export default function EstablishmentPerformanceDashboard({ periods, activePeriodKey, activePeriodLabel, comparisonLabel, performanceScores = [], comparisonEvidence = [], establishments = [], period, availableYears, onPeriodChange }: Props) {
+export const formatVisitorChange = (current: number | null | undefined, previous: number | null | undefined, category: Category) => {
+  if (current == null || previous == null) return "N/A";
+  const change = current - previous;
+  return `${change > 0 ? "+" : ""}${change.toLocaleString()} ${category === "daytour" ? "visitors" : "guests"}`;
+};
+export default function EstablishmentPerformanceDashboard({ periods, activePeriodKey, activePeriodLabel, comparisonLabel, performanceScores = [], comparisonEvidence = [], establishments = [], period, availableYears, onPeriodChange, loading = false }: Props) {
   const [category, setCategory] = useState<Category>("daytour");
   const [query, setQuery] = useState("");
   const [eligibilityFilter, setEligibilityFilter] = useState<"ALL" | "ELIGIBLE" | "WITHHELD">("ALL");
   const [selectedScopeIds, setSelectedScopeIds] = useState<string[]>([]);
-  const [page, setPage] = useState(0);
+
   const { horizontalRef } = useDominantAxisTableScroll();
   const years = [...new Set([...availableYears, period.year])].sort((a, b) => b - a);
-  const updatePeriod = (next: ReportPeriodSelection) => { setPage(0); onPeriodChange(next); };
+  const updatePeriod = (next: ReportPeriodSelection) => { onPeriodChange(next); };
 
   const categoryEstablishments = establishments
     .filter((establishment) => establishment.status === "active" && (getEstablishmentReportingMode(establishment) === (category === "daytour" ? "visitor" : "accommodation") || getEstablishmentReportingMode(establishment) === "both"))
@@ -60,10 +67,7 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
     .filter((row) => row.name.toLowerCase().includes(query.toLowerCase().trim()))
     .filter((row) => eligibilityFilter === "ALL" || (eligibilityFilter === "ELIGIBLE" ? row.score?.eligible : !row.score?.eligible));
   const rankedRows = [...rows].sort((a, b) => (b.score?.score ?? -1) - (a.score?.score ?? -1) || a.name.localeCompare(b.name));
-  const pageSize = 5;
-  const pageCount = Math.max(1, Math.ceil(rankedRows.length / pageSize));
-  const safePage = Math.min(page, pageCount - 1);
-  const visibleRows = rankedRows.slice(safePage * pageSize, safePage * pageSize + pageSize);
+
   const eligibleRows = rankedRows.filter((row) => row.score?.eligible && row.score?.score !== null);
 
   return (
@@ -72,11 +76,11 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
         <div>
           <p className="analytics-section-kicker">Overall performance</p>
           <h3 id="establishment-performance-title">Tourism Establishment Performance Dashboard</h3>
-          <p>Multidimensional assessment of tourism establishments in Balayan, Batangas. Scores are internal four-indicator evidence, not an official quality or profitability measure.</p>
+          <p>Multidimensional assessment of tourism establishments in Balayan, Batangas.</p>
         </div>
         <div className="analytics-service-tabs" role="tablist" aria-label="Performance service cohort">
           {(Object.keys(categoryLabels) as Category[]).map((item) => (
-            <button key={item} type="button" role="tab" aria-selected={category === item} onClick={() => { setCategory(item); setPage(0); }} className={category === item ? "is-active" : ""}>{categoryLabels[item]}</button>
+            <button key={item} type="button" role="tab" aria-selected={category === item} onClick={() => setCategory(item)} className={category === item ? "is-active" : ""}>{categoryLabels[item]}</button>
           ))}
         </div>
       </div>
@@ -100,19 +104,19 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
 
       <div className="analytics-ranking-shell">
         <div className="analytics-ranking-header">
-          <div><h4>Overall Performance Ranking</h4><p className="sr-only">Scores use the unchanged reference cohort; displayed positions follow the active filters and continue across pages.</p></div>
+          <div><h4>Overall Performance Ranking</h4><p className="sr-only">Scores use the unchanged reference cohort; displayed positions follow the active filters. Scroll the table to see all matching establishments.</p></div>
           <div className="analytics-ranking-tools">
-            <label className="analytics-search"><Search aria-hidden="true" /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Search establishment" aria-label="Search establishments" /></label>
-            <select value={eligibilityFilter} onChange={(event) => { setEligibilityFilter(event.target.value as typeof eligibilityFilter); setPage(0); }} aria-label="Filter performance eligibility"><option value="ALL">All rows</option><option value="ELIGIBLE">Eligible only</option><option value="WITHHELD">Withheld only</option></select>
+            <label className="analytics-search"><Search aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search establishment" aria-label="Search establishments" /></label>
+            <select value={eligibilityFilter} onChange={(event) => setEligibilityFilter(event.target.value as typeof eligibilityFilter)} aria-label="Filter performance eligibility"><option value="ALL">All rows</option><option value="ELIGIBLE">Eligible only</option><option value="WITHHELD">Withheld only</option></select>
           </div>
         </div>
-        <div ref={horizontalRef} className="analytics-ranking-scroll"><table><thead><tr>{["Rank", "Establishment", "Visitors", "Growth", "Rating (1-5)", "Reporting", "Score"].map((label) => <th key={label}>{label}</th>)}</tr></thead><tbody>{visibleRows.map((row, index) => { const score = row.score; const displayRank = safePage * pageSize + index + 1; return <tr key={`${row.id}-${category}`}><td><span className="analytics-rank-badge" data-rank={displayRank <= 3 ? displayRank : undefined}>{displayRank}</span></td><td><strong>{row.name}</strong><small className="sr-only">{classificationLabels[row.classification]}</small></td><td>{row.visitorCount === null ? "N/A" : row.visitorCount.toLocaleString()}</td><td className={score?.currentVisitors != null && score?.previousVisitors != null && score.previousVisitors > 0 && score.currentVisitors >= score.previousVisitors ? "is-positive" : ""}>{score?.currentVisitors == null || score?.previousVisitors == null || score.previousVisitors <= 0 ? "N/A" : `${score.currentVisitors >= score.previousVisitors ? "+" : ""}${(((score.currentVisitors - score.previousVisitors) / score.previousVisitors) * 100).toFixed(1)}%`}</td><td>{score?.averageRating == null ? "N/A" : score.averageRating.toFixed(2)}</td><td>{score?.completenessScore == null ? "N/A" : `${score.completenessScore.toFixed(1)}%`}</td><td><span className={score?.score == null ? "analytics-withheld" : "analytics-score-value"}>{score?.score == null ? "Withheld" : score.score.toFixed(2)}</span></td></tr>; })}</tbody></table></div>
+        <div ref={horizontalRef} className="analytics-ranking-scroll analytics-loading-anchor" tabIndex={0} role="region" aria-label="Scroll performance ranking to see all rows" aria-busy={loading}>{loading && <AnalyticsSkeleton label="Establishment performance table" />}<table><colgroup><col span={7} style={{ width: "calc(100% / 7)" }} /></colgroup><thead><tr>{["Rank", "Establishment", category === "daytour" ? "Visitors" : "Guest check-ins", "Change", "Rating (1-5)", "Reporting", "Score"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead><tbody>{rankedRows.map((row, index) => { const score = row.score; const displayRank = index + 1; return <tr key={`${row.id}-${category}`}><td><span className="analytics-rank-badge" data-rank={displayRank <= 3 ? displayRank : undefined}>{displayRank}</span></td><td><strong>{row.name}</strong><small className="sr-only">{classificationLabels[row.classification]}</small></td><td>{row.visitorCount === null ? "N/A" : row.visitorCount.toLocaleString()}</td><td className={score?.currentVisitors != null && score?.previousVisitors != null && score.currentVisitors > score.previousVisitors ? "is-positive" : ""}>{formatVisitorChange(score?.currentVisitors, score?.previousVisitors, category)}</td><td>{score?.averageRating == null ? "N/A" : score.averageRating.toFixed(2)}</td><td>{score?.completenessScore == null ? "N/A" : `${score.completenessScore.toFixed(1)}%`}</td><td><span className={score?.score == null ? "analytics-withheld" : "analytics-score-value"}>{score?.score == null ? "Withheld" : score.score.toFixed(2)}</span></td></tr>; })}</tbody></table></div>
         {rankedRows.length === 0 && <p className="analytics-empty-row">No establishments match the selected filters.</p>}
-        <div className="analytics-ranking-footer"><span>Showing {rankedRows.length === 0 ? 0 : safePage * pageSize + 1}-{Math.min((safePage + 1) * pageSize, rankedRows.length)} of {rankedRows.length}</span><div><button type="button" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={safePage === 0}>Previous</button><span>Page {safePage + 1} of {pageCount}</span><button type="button" onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))} disabled={safePage >= pageCount - 1}>Next</button></div></div>
+        <div className="analytics-ranking-footer"><span>Showing {rankedRows.length} establishment{rankedRows.length === 1 ? "" : "s"}</span><span>Scroll the table to see all rows</span></div>
       </div>
 
       {eligibleRows.length > 0 && <div className="analytics-performance-lower">
-        <PerformanceDecisionSupport scores={performanceScores} comparisonEvidence={comparisonEvidence} periodLabel={activePeriodLabel} comparisonLabel={comparisonLabel} category={category} />
+        <PerformanceDecisionSupport scores={performanceScores} comparisonEvidence={comparisonEvidence} periodLabel={activePeriodLabel} comparisonLabel={comparisonLabel} category={category} dataLoading={loading} />
       </div>}
       {eligibleRows.length === 0 && <div className="analytics-empty-score"><strong>No eligible composite score is available for this cohort and period.</strong><p>Scores are withheld when volume, comparable growth, eligible ratings, or reporting completeness is missing or unreliable. Individual indicators remain visible in the table.</p></div>}
     </section>

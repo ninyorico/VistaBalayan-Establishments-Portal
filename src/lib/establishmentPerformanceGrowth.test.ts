@@ -1,0 +1,47 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import EstablishmentPerformanceDashboard, { formatVisitorChange } from "../app/components/vista/EstablishmentPerformanceDashboard";
+import { buildPerformanceScores, type PerformanceScoreInput } from "./establishmentPerformanceScores";
+
+const inputs: PerformanceScoreInput[] = [
+  { id: "rise", name: "Rising Park", category: "daytour", currentVisitors: 1309, previousVisitors: 309, averageRating: null, ratingCount: 0, feedbackEligible: false, submittedReports: 1, expectedReports: 1 },
+  { id: "fall", name: "Falling Park", category: "daytour", currentVisitors: 20, previousVisitors: 70, averageRating: null, ratingCount: 0, feedbackEligible: false, submittedReports: 1, expectedReports: 1 },
+  { id: "missing", name: "New Park", category: "daytour", currentVisitors: 30, previousVisitors: null, averageRating: null, ratingCount: 0, feedbackEligible: false, submittedReports: 1, expectedReports: 1 },
+  { id: "zero", name: "Zero Baseline Park", category: "daytour", currentVisitors: 12, previousVisitors: 0, averageRating: null, ratingCount: 0, feedbackEligible: false, submittedReports: 1, expectedReports: 1 },
+];
+
+function growthCell(html: string, name: string): string {
+  const row = [...html.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/g)].find((match) => match[1].includes(`<strong>${name}</strong>`));
+  expect(row, `row for ${name}`).toBeDefined();
+  return [...row![1].matchAll(/<td\b[^>]*>(.*?)<\/td>/g)][3][1];
+}
+
+function renderDashboard() {
+  return renderToStaticMarkup(createElement(EstablishmentPerformanceDashboard, {
+    periods: { active: inputs.map((input) => ({ id: input.id, name: input.name, serviceType: "visitor" as const, category: input.category, visitorCount: input.currentVisitors })) },
+    activePeriodKey: "active", activePeriodLabel: "2026", comparisonLabel: "2025",
+    performanceScores: buildPerformanceScores(inputs),
+    period: { type: "year", year: 2026, month: 0, quarter: 1, week: 1 },
+    availableYears: [2025, 2026], onPeriodChange: () => {},
+  }));
+}
+
+describe("Performance Dashboard Growth column", () => {
+  it("labels accommodation check-in changes as guests", () => {
+    expect(formatVisitorChange(120, 50, "overnight")).toBe("+70 guests");
+    expect(formatVisitorChange(20, 70, "overnight")).toBe("-50 guests");
+  });
+
+  it("shows signed absolute visitor changes, not percentages", () => {
+    const html = renderDashboard();
+    expect(growthCell(html, "Rising Park")).toBe("+1,000 visitors");
+    expect(growthCell(html, "Falling Park")).toBe("-50 visitors");
+  });
+
+  it("shows N/A only when prior comparison evidence is absent", () => {
+    const html = renderDashboard();
+    expect(growthCell(html, "New Park")).toBe("N/A");
+    expect(growthCell(html, "Zero Baseline Park")).toBe("+12 visitors");
+  });
+});

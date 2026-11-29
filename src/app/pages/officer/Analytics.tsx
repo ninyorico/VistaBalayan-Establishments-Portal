@@ -25,6 +25,7 @@ import { useDominantAxisTableScroll } from "../../../hooks/useDominantAxisTableS
 import { AiAnomalyCard, AiRecommendationCard, type AiDecisionSupport } from "../../components/vista/AiInsightsDesign";
 import { MAX_AI_ITEMS } from "../../../lib/aiInsights";
 import ReportPeriodFilter from "../../components/ReportPeriodFilter";
+import AnalyticsSkeleton from "../../components/AnalyticsSkeleton";
 import { getReportPeriodRange, type ReportPeriodSelection } from "../../../lib/reportPeriod";
 import { geminiService } from "../../../services/geminiService";
 import { assignRecommendationsToAnomalies, deduplicateStandaloneRecommendations, isEvidenceBoundRecommendation, recommendationSupportsMetric, recommendationSupportsPeriod } from "../../../lib/aiRecommendationIntegrity";
@@ -34,11 +35,15 @@ import { classifyFeedbackDecisionSegments } from "../../../lib/customerFeedbackD
 import { buildAnalyticsAnalysis, filterAnalyticsFindings, formatCoverage, type AnalyticsFinding, type AnalyticsPattern, type AnomalySeverity, type CoverageFilter, type AnalysisEstablishment, type AnalyticsCategory, type PeriodEvidence } from "../../../lib/analyticsAnalysis";
 import { buildVisitorOriginMetrics, type OriginScope, type VisitorOriginMetric } from "../../../lib/visitorOriginMetrics";
 import { buildPerformanceScores, type PerformanceScoreRow } from "../../../lib/establishmentPerformanceScores";
+import { buildScopedSeasonalSeries, type ScopedSeasonalSeries } from "../../../lib/analyticsChartSeries";
 
 const AI_RULE_VERSION = "decision-support-v13";
 
 interface AnalyticsData {
-  seasonalData: { month: string; visitors: number; guestCheckIns: number; guestNights: number; comparisonVisitors?: number; comparisonGuestCheckIns?: number }[];
+  seasonalData: ({ month: string; visitors: number; guestCheckIns: number; guestNights: number; comparisonVisitors?: number; comparisonGuestCheckIns?: number } & Record<string, string | number | null | undefined>)[];
+  seasonalSeries: ScopedSeasonalSeries[];
+  comparisonSeasonalSeries: ScopedSeasonalSeries[];
+  comparisonAvailable: boolean;
   visitorOrigins: VisitorOriginMetric[];
   originSummary: ReturnType<typeof buildVisitorOriginMetrics>;
   performancePeriods: Record<string, PerformanceInputWithMode[]>;
@@ -115,6 +120,7 @@ type ChartCalloutProps = {
   color: string;
   align?: "center" | "end";
 };
+
 
 function ChartCallout({ viewBox, title, color, align = "center" }: ChartCalloutProps) {
   const cx = Number(viewBox?.cx ?? viewBox?.x);
@@ -252,6 +258,10 @@ const getEffectiveComparisonRange = (period: ReportPeriodSelection, year: number
   const range = getEffectivePeriodRange(comparison);
   return period.type === "year" && comparison.endDate ? { ...range, endDate: comparison.endDate } : range;
 };
+const getTrendComparisonRange = (current: ReportPeriodSelection, comparison: ReportPeriodSelection) =>
+  current.type === "year" && comparison.type === "year"
+    ? getEffectiveComparisonRange(current, comparison.year)
+    : getEffectivePeriodRange(comparison);
 
 const aiFindingMatchesPeriod = (anomaly: AnalyticsAiAnomaly, period: ReportPeriodSelection) => {
   const month = anomaly.input_snapshot?.current_month;
@@ -292,6 +302,9 @@ export default function Analytics() {
   const { horizontalRef: originsTableRef } = useDominantAxisTableScroll();
   const [data, setData] = useState<AnalyticsData>({
     seasonalData: [],
+    seasonalSeries: [],
+    comparisonSeasonalSeries: [],
+    comparisonAvailable: false,
     visitorOrigins: [],
     originSummary: buildVisitorOriginMetrics([], { currentTotalVisitors: 0, previousTotalVisitors: 0 }),
     performancePeriods: {},
@@ -316,13 +329,21 @@ export default function Analytics() {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [busySections, setBusySections] = useState({ trends: false, origins: false, performance: false });
+  const requestRef = useRef(0);
+  const markSectionBusy = (section: keyof typeof busySections) => {
+    requestRef.current += 1;
+    setBusySections((previous) => ({ ...previous, [section]: true }));
+  };
   const hasLoadedRef = useRef(false);
   const currentDate = new Date();
   const [analyticsPeriod, setAnalyticsPeriod] = useState<ReportPeriodSelection>({ type: "year", year: currentDate.getFullYear(), month: currentDate.getMonth(), quarter: Math.floor(currentDate.getMonth() / 3) + 1, week: 1 });
   const [originPeriod, setOriginPeriod] = useState<ReportPeriodSelection>({ type: "year", year: currentDate.getFullYear(), month: currentDate.getMonth(), quarter: Math.floor(currentDate.getMonth() / 3) + 1, week: 1 });
   const [performancePeriod, setPerformancePeriod] = useState<ReportPeriodSelection>({ type: "year", year: currentDate.getFullYear(), month: currentDate.getMonth(), quarter: Math.floor(currentDate.getMonth() / 3) + 1, week: 1 });
   const selectedYear = String(analyticsPeriod.year);
-  const [comparisonYear, setComparisonYear] = useState(String(currentDate.getFullYear() - 1));
+  const [comparisonPeriod, setComparisonPeriod] = useState<ReportPeriodSelection>({ type: "year", year: currentDate.getFullYear() - 1, month: currentDate.getMonth(), quarter: Math.floor(currentDate.getMonth() / 3) + 1, week: 1 });
+  const comparisonYear = String(comparisonPeriod.year);
+  const [compareEnabled, setCompareEnabled] = useState(false);
   const [aiAnomalies, setAiAnomalies] = useState<AnalyticsAiAnomaly[]>([]);
   const [aiInsights, setAiInsights] = useState<AnalyticsAiInsight[]>([]);
   const [refreshingAi, setRefreshingAi] = useState(false);
@@ -343,12 +364,22 @@ export default function Analytics() {
     // Scope checkboxes can be clicked in quick succession. Debounce the
     // expensive Supabase fan-out so the page does not reload once per click.
     const timer = window.setTimeout(() => {
-      fetchAnalytics();
+      const request = fetchAnalytics();
+      const requestId = requestRef.current;
+      void request.catch((error) => {
+        console.error("Unable to load analytics:", error);
+        if (requestId === requestRef.current) {
+          setBusySections({ trends: false, origins: false, performance: false });
+          setRefreshing(false);
+          setLoading(false);
+        }
+      });
     }, hasLoadedRef.current ? 250 : 0);
     return () => window.clearTimeout(timer);
-  }, [analyticsPeriod, originPeriod, performancePeriod, comparisonYear, selectedEstablishmentIds, originEstablishmentIds]);
+  }, [analyticsPeriod, originPeriod, performancePeriod, comparisonPeriod, selectedEstablishmentIds, originEstablishmentIds]);
 
   const fetchAnalytics = async () => {
+    const requestId = ++requestRef.current;
     if (hasLoadedRef.current) {
       // Keep the current dashboard visible while a filter refreshes instead
       // of replacing the whole page with the loading state.
@@ -357,7 +388,7 @@ export default function Analytics() {
       setLoading(true);
     }
     const selectedRange = getEffectivePeriodRange(analyticsPeriod);
-    const comparisonRange = getEffectiveComparisonRange(analyticsPeriod, Number(comparisonYear));
+    const comparisonRange = getTrendComparisonRange(analyticsPeriod, comparisonPeriod);
     const originRange = getEffectivePeriodRange(originPeriod);
     const originComparisonRange = getEffectiveComparisonRange(originPeriod, originPeriod.year - 1);
     const performanceRange = getEffectivePeriodRange(performancePeriod);
@@ -433,20 +464,20 @@ export default function Analytics() {
 
     const aiAnomalyQuery = supabase
       .from("ai_anomalies_cache")
-      .select("id,anomaly_type,severity,description,recommendation,detected_at,is_resolved,input_snapshot,establishments(name)")
+      .select("id,establishment_id,anomaly_type,severity,description,recommendation,detected_at,is_resolved,input_snapshot,establishments(name)")
       .eq("status", "active")
       .eq("is_resolved", false)
       .order("detected_at", { ascending: false })
       .limit(MAX_AI_ITEMS);
-    const scopedAiAnomalyQuery = selectedEstablishmentId ? aiAnomalyQuery.eq("establishment_id", selectedEstablishmentId) : aiAnomalyQuery.is("establishment_id", null);
+    const scopedAiAnomalyQuery = selectedEstablishmentIds.length ? aiAnomalyQuery.in("establishment_id", selectedEstablishmentIds) : aiAnomalyQuery.is("establishment_id", null);
     const aiInsightQuery = supabase
       .from("ai_recommendations")
-      .select("id,title,description,impact,category,recommended_action,input_snapshot")
+      .select("id,establishment_id,title,description,impact,category,recommended_action,input_snapshot")
       .eq("status", "active")
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false })
       .limit(MAX_AI_ITEMS);
-    const scopedAiInsightQuery = selectedEstablishmentId ? aiInsightQuery.eq("establishment_id", selectedEstablishmentId) : aiInsightQuery.is("establishment_id", null);
+    const scopedAiInsightQuery = selectedEstablishmentIds.length ? aiInsightQuery.in("establishment_id", selectedEstablishmentIds) : aiInsightQuery.is("establishment_id", null);
     const feedbackSummaryQuery = supabase.from("establishment_rating_summaries").select("establishment_id,average_rating,rating_count,positive_rating_percentage,customer_satisfaction_score,feedback_eligibility");
     const demoRatingQuery = supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("reporting_year", performancePeriod.year);
     const demoVisitorQuery = supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceRange.startDate).lte("report_date", performanceRange.endDate);
@@ -519,6 +550,7 @@ export default function Analytics() {
     for (const [section, result] of [["Origins", originVisitorResult], ["Origins comparison", originComparisonResult], ["Performance visitors", performanceVisitorResult], ["Performance accommodation", performanceAccommodationResult], ["Performance comparison visitors", performancePriorVisitorResult], ["Performance comparison accommodation", performancePriorAccommodationResult]] as const) {
       if (result.error) console.error(`Error fetching ${section} analytics:`, result.error);
     }
+    if (requestId !== requestRef.current) return;
 
     const currentRuleAnomalies = (aiAnomalyResult.data || []).filter((row) => row.input_snapshot?.rule_version === AI_RULE_VERSION);
     const currentRuleInsights = (aiInsightResult.data || []).filter((row) => row.input_snapshot?.rule_version === AI_RULE_VERSION);
@@ -554,8 +586,8 @@ export default function Analytics() {
     const performanceComparisonVisitors: VisitorReport[] = [...((performancePriorVisitorResult.data || []) as unknown as VisitorReport[]), ...demoComparisonVisitors];
     const performanceAccommodations: AccommodationReport[] = [...((performanceAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoAccommodations];
     const performanceComparisonAccommodations: AccommodationReport[] = [...((performancePriorAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoComparisonAccommodations];
-    const comparisonVisitors = (comparisonVisitorResult.data || []) as unknown as VisitorReport[];
-    const comparisonAccommodations = (comparisonAccommodationResult.data || []) as unknown as AccommodationReport[];
+    const comparisonVisitors = scopeRows((comparisonVisitorResult.data || []) as unknown as VisitorReport[], selectedEstablishmentIds);
+    const comparisonAccommodations = scopeRows((comparisonAccommodationResult.data || []) as unknown as AccommodationReport[], selectedEstablishmentIds);
     const currentVisitorTotals = new Map<string, number>();
     visitors.forEach((item) => currentVisitorTotals.set(item.establishment_id, (currentVisitorTotals.get(item.establishment_id) || 0) + (item.total_guests || 0)));
     const comparisonVisitorTotals = new Map<string, number>();
@@ -639,6 +671,9 @@ export default function Analytics() {
     const sortedMonthKeys = Object.keys(monthlyData).sort();
     const calendarMonthKeys = Array.from({ length: 12 }, (_, index) => `${selectedYear}-${String(index + 1).padStart(2, "0")}`);
     const comparisonMonthKeys = Array.from({ length: 12 }, (_, index) => `${comparisonYear}-${String(index + 1).padStart(2, "0")}`);
+    const scopedEstablishments = establishments.filter((item) => selectedEstablishmentIds.includes(item.id));
+    const scopedSeasonal = buildScopedSeasonalSeries(calendarMonthKeys, scopedEstablishments, visitors, accommodations);
+    const scopedComparison = buildScopedSeasonalSeries(comparisonMonthKeys, scopedEstablishments, comparisonVisitors, comparisonAccommodations);
     const seasonalData = calendarMonthKeys.map((key, index) => ({
       month: monthlyData[key]?.label || monthLabel(`${key}-01`),
       visitors: monthlyData[key]?.visitors || 0,
@@ -646,6 +681,8 @@ export default function Analytics() {
       guestNights: monthlyData[key]?.guestNights || 0,
       comparisonVisitors: comparisonMonthlyData[comparisonMonthKeys[index]]?.visitors || 0,
       comparisonGuestCheckIns: comparisonMonthlyData[comparisonMonthKeys[index]]?.guestCheckIns || 0,
+      ...(selectedEstablishmentIds.length > 1 ? Object.fromEntries(Object.entries(scopedSeasonal.rows[index]).filter(([name]) => name !== "month")) : {}),
+      ...(selectedEstablishmentIds.length > 1 ? Object.fromEntries(Object.entries(scopedComparison.rows[index]).filter(([name]) => name !== "month").map(([name, value]) => [`comparison:${name}`, value])) : {}),
     }));
 
     const visitorsByEstablishment: Record<string, { id: string; name: string; visitors: number; monthly: Record<string, number>; reportCounts: Record<string, number> }> = {};
@@ -872,6 +909,9 @@ export default function Analytics() {
 
     setData({
       seasonalData,
+      seasonalSeries: scopedSeasonal.series,
+      comparisonSeasonalSeries: scopedComparison.series,
+      comparisonAvailable: comparisonVisitors.length > 0 || comparisonAccommodations.length > 0,
       visitorOrigins,
       originSummary: originMetrics,
       performancePeriods,
@@ -895,7 +935,7 @@ export default function Analytics() {
         monthlyData[latestMonth]?.visitors || 0,
         monthlyData[previousMonth]?.visitors || 0
       ),
-      comparisonLabel: getComparisonLabel(analyticsPeriod, comparisonYear),
+      comparisonLabel: getComparisonLabel(comparisonPeriod, comparisonYear),
       originComparisonLabel: getComparisonLabel(originPeriod, String(originPeriod.year - 1)),
       comparisonRankings,
       customerFeedback,
@@ -910,21 +950,26 @@ export default function Analytics() {
     hasLoadedRef.current = true;
     setLoading(false);
     setRefreshing(false);
+    setBusySections({ trends: false, origins: false, performance: false });
   };
 
   const refreshAiInsights = async () => {
+    if (selectedEstablishmentIds.length > 1) {
+      setAiRefreshError("Refresh AI analysis supports one establishment or all establishments. Select one scope to generate new findings; the chart still compares your selected establishments.");
+      return;
+    }
     setRefreshingAi(true);
     setAiRefreshError(null);
     try {
       const selectedRange = getEffectivePeriodRange(analyticsPeriod);
-      const comparisonRange = getEffectiveComparisonRange(analyticsPeriod, Number(comparisonYear));
+      const comparisonRange = getTrendComparisonRange(analyticsPeriod, comparisonPeriod);
       await geminiService.refreshAllData({
         selectedStartDate: selectedRange.startDate,
         selectedEndDate: selectedRange.endDate,
         comparisonStartDate: comparisonRange.startDate,
         comparisonEndDate: comparisonRange.endDate,
         establishmentId: selectedEstablishmentId || undefined,
-        label: analyticsPeriod.type === "year" ? `Year ${selectedYear} compared with ${comparisonYear}` : `${selectedRange.startDate} to ${selectedRange.endDate} compared with ${comparisonRange.startDate} to ${comparisonRange.endDate}`,
+        label: `${selectedRange.startDate} to ${selectedRange.endDate} compared with ${comparisonRange.startDate} to ${comparisonRange.endDate}`,
       });
       await fetchAnalytics();
     } catch (error) {
@@ -959,7 +1004,7 @@ export default function Analytics() {
       <div className={`analytics-panel-filter ${section === "trends" ? "is-trends" : "is-origins"} flex w-full min-w-0 flex-col items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-2`}>
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Scope</p>
         {section === "origins" ? (
-          <select value={originEstablishmentIds[0] || ""} onChange={(event) => { setOriginEstablishmentIds(event.target.value ? [event.target.value] : []); setOriginPage(0); }} aria-label="Filter visitor origins by establishment" className="analytics-origin-establishment min-h-10 w-full min-w-0 rounded-lg px-3 py-2 text-sm">
+          <select value={originEstablishmentIds[0] || ""} onChange={(event) => { markSectionBusy("origins"); setOriginEstablishmentIds(event.target.value ? [event.target.value] : []); setOriginPage(0); }} aria-label="Filter visitor origins by establishment" className="analytics-origin-establishment min-h-10 w-full min-w-0 rounded-lg px-3 py-2 text-sm">
             <option value="">All establishments</option>
             {activeEstablishments.map((establishment) => <option key={establishment.id} value={establishment.id}>{establishment.name}</option>)}
           </select>
@@ -968,19 +1013,19 @@ export default function Analytics() {
             <span className="truncate">{scopeLabel}</span><span aria-hidden="true" className="ml-2 text-slate-400 transition group-open:rotate-180">▾</span>
           </summary>
           <div className="absolute right-0 z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
-            <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"><input type="checkbox" checked={ids.length === 0} onChange={() => setIds([])} /> All establishments</label>
-            {activeEstablishments.map((establishment) => <label key={establishment.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-slate-700 hover:bg-slate-50"><input type="checkbox" checked={ids.includes(establishment.id)} onChange={(event) => setIds(event.target.checked ? [...ids, establishment.id] : ids.filter((id) => id !== establishment.id))} /> <span className="truncate">{establishment.name}</span></label>)}
+            <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"><input type="checkbox" checked={ids.length === 0} onChange={() => { markSectionBusy("trends"); setIds([]); setSelectedFindingId(null); }} /> All establishments</label>
+            {activeEstablishments.map((establishment) => <label key={establishment.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-slate-700 hover:bg-slate-50"><input type="checkbox" checked={ids.includes(establishment.id)} onChange={(event) => { markSectionBusy("trends"); setIds(event.target.checked ? [...ids, establishment.id] : ids.filter((id) => id !== establishment.id)); setSelectedFindingId(null); }} /> <span className="truncate">{establishment.name}</span></label>)}
           </div>
         </details>}
         {section === "trends" && <>
           <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Compare with</p>
-          <select value={comparisonYear} onChange={(event) => setComparisonYear(event.target.value)} aria-label="Select comparison year" className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">
-            {analyticsYears.map((year) => <option key={year} value={year}>{year}</option>)}
+          <select value={comparisonPeriod.year} onChange={(event) => { markSectionBusy("trends"); setComparisonPeriod((prior) => ({ ...prior, year: Number(event.target.value) })); setCompareEnabled(true); setSelectedFindingId(null); }} aria-label="Select comparison year" className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">
+            {[...new Set([...analyticsYears.map(Number), analyticsPeriod.year - 1, comparisonPeriod.year])].sort((a, b) => b - a).map((year) => <option key={year} value={year}>{year}</option>)}
           </select>
         </>}
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">{section === "origins" ? "Period" : label}</p>
-        <p className="analytics-period-selection-label shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{periodSelectionLabel}</p>
-        <ReportPeriodFilter value={sectionPeriod} availableYears={analyticsYears.map(Number)} onChange={(next) => { setSectionPeriod(next); if (section === "trends") setSelectedFindingId(null); }} className={`analytics-period-filter period-${sectionPeriod.type} w-full sm:w-auto`} />
+        <p className="analytics-period-selection-label shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{section === "trends" && compareEnabled ? "Comparison period" : periodSelectionLabel}</p>
+        <ReportPeriodFilter value={sectionPeriod} availableYears={analyticsYears.map(Number)} onChange={(next) => { markSectionBusy(section); setSectionPeriod(next); if (section === "trends") { setSelectedFindingId(null); if (next.year === comparisonPeriod.year) setComparisonPeriod((prior) => ({ ...prior, year: next.year - 1 })); } }} comparison={section === "trends" ? { enabled: compareEnabled, year: comparisonPeriod.year, period: comparisonPeriod, yearExternallyControlled: true, onToggle: setCompareEnabled, onYearChange: (year) => { markSectionBusy("trends"); setComparisonPeriod((prior) => ({ ...prior, year })); setSelectedFindingId(null); }, onPeriodChange: (next) => { markSectionBusy("trends"); setComparisonPeriod(next); setSelectedFindingId(null); } } : undefined} className={`analytics-period-filter period-${sectionPeriod.type} ${section === "trends" && compareEnabled ? "is-comparing" : ""} w-full sm:w-auto`} />
       </div>
     );
   };
@@ -1260,13 +1305,14 @@ export default function Analytics() {
           </div>
           <div className="flex items-center gap-2">
             {selectedFindingId && <button type="button" onClick={() => setSelectedFindingId(null)} className="rounded-full border border-[#BED9FB] px-3 py-2 text-xs font-semibold text-[#193364]">× Exit details</button>}
-            <button type="button" onClick={refreshAiInsights} disabled={refreshingAi} className="inline-flex items-center gap-2 rounded-xl bg-[#193364] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0E5A72] disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="button" onClick={refreshAiInsights} disabled={refreshingAi || selectedEstablishmentIds.length > 1} title={selectedEstablishmentIds.length > 1 ? "Select one establishment or all establishments to refresh AI findings" : undefined} className="inline-flex items-center gap-2 rounded-xl bg-[#193364] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0E5A72] disabled:cursor-not-allowed disabled:opacity-60">
               <RefreshCw className={`size-4 ${refreshingAi ? "animate-spin" : ""}`} aria-hidden="true" />
               {refreshingAi ? "Refreshing…" : "Refresh AI analysis"}
             </button>
           </div>
         </div>
-        <div className="analytics-ai-scroll-body">
+        <div className="analytics-ai-scroll-body analytics-loading-anchor" aria-busy={busySections.trends}>
+        {busySections.trends && <AnalyticsSkeleton label="Related AI findings" />}
         {aiRefreshError && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{aiRefreshError}</p>}
         {totalFindings === 0 && !aiRefreshError && <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">No evidence-matched finding is available for this chart yet. Refresh AI analysis to generate current metric-specific guidance.</p>}
         {totalFindings > 0 && (
@@ -1292,15 +1338,19 @@ export default function Analytics() {
     { value: "unusual-decline", label: "Unusual visitor decline" },
     { value: "seasonal-peak", label: "Seasonal pattern" },
   ];
-  const verifiedChartMonths = new Set(anomalyMarkers.map((item) => String(item.month)));
-  const chartData = analysisPattern === "all"
-    ? data.seasonalData
-    : analysisPattern === "seasonal-peak"
-      ? data.seasonalData
-    : data.seasonalData.map((item, index) => {
-      const month = `${selectedYear}-${String(index + 1).padStart(2, "0")}`;
-      return verifiedChartMonths.has(month) ? item : { ...item, visitors: null, guestCheckIns: null };
-    });
+  // Pattern selection changes annotations, never deletes otherwise valid months from a line.
+  const chartData = data.seasonalData;
+  const multiEstablishmentChart = selectedEstablishmentIds.length > 1;
+  const scopedLineColors = ["#193364", "#0E5A72", "#8A5A18", "#4D745D", "#965346", "#385B8D"];
+  const scopedPeakDots = multiEstablishmentChart && analysisPattern !== "unusual-decline"
+    ? data.seasonalSeries.map((series, index) => {
+      const peak = chartData.reduce<{ month: string; value: number } | null>((best, row) => {
+        const value = row[series.key];
+        return typeof value === "number" && (!best || value > best.value) ? { month: row.month, value } : best;
+      }, null);
+      return peak ? { key: series.key, ...peak, color: scopedLineColors[index % scopedLineColors.length] } : null;
+    }).filter((item): item is { key: string; month: string; value: number; color: string } => item !== null)
+    : [];
   const filteredOriginRows = data.visitorOrigins.filter((row) => originScopeFilter === "ALL" || row.scope === originScopeFilter);
   const originPageSize = 7;
   const originPageCount = Math.max(1, Math.ceil(filteredOriginRows.length / originPageSize));
@@ -1361,11 +1411,12 @@ export default function Analytics() {
             <button type="button" onClick={() => setAnalysisPattern("all")} className="text-xs font-semibold text-[#193364] underline underline-offset-2">Reset chart filter</button>
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Tourism pattern filter">
-            {patternOptions.map((option) => <button key={option.value} type="button" aria-pressed={analysisPattern === option.value} onClick={() => { setAnalysisPattern(option.value); setSelectedFindingId(null); }} className={`rounded-full px-3 py-2 text-xs font-semibold transition ${analysisPattern === option.value ? "bg-[#193364] text-white shadow-inner" : "bg-white text-slate-700 shadow-sm"}`}>{option.label}</button>)}
+            {patternOptions.map((option) => <button key={option.value} type="button" aria-pressed={analysisPattern === option.value} onClick={() => { setAnalysisPattern(option.value); setSelectedFindingId(null); }} className={`analytics-pattern-button rounded-full px-3 py-2 text-xs font-semibold transition ${analysisPattern === option.value ? "is-active" : ""}`}>{option.label}</button>)}
           </div>
         </div>
-        {chartData.length > 0 ? (
-          <div className="analytics-chart-frame -mx-2 sm:mx-0">
+        {(multiEstablishmentChart ? data.seasonalSeries.length > 0 || (compareEnabled && data.comparisonSeasonalSeries.length > 0) : chartData.length > 0) ? (
+          <div className="analytics-chart-frame analytics-loading-anchor -mx-2 sm:mx-0" aria-busy={busySections.trends}>
+            {busySections.trends && <AnalyticsSkeleton label="Tourism trends chart" variant="chart" />}
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 44, right: 12, left: 4, bottom: 6 }}>
                 <defs>
@@ -1379,7 +1430,7 @@ export default function Analytics() {
                 <YAxis width={52} />
               <Tooltip />
               <Legend />
-              <Area
+              {!multiEstablishmentChart && <Area
                 type="monotone"
                 dataKey="visitors"
                 stroke="#193364"
@@ -1388,8 +1439,8 @@ export default function Analytics() {
                 dot={{ r: 3, strokeWidth: 1, fill: "#193364" }}
                 activeDot={{ r: 5 }}
                 name="Visitors"
-              />
-              <Area
+              />}
+              {!multiEstablishmentChart && compareEnabled && data.comparisonAvailable && <Area
                 type="monotone"
                 dataKey="comparisonVisitors"
                 stroke="#3D4852"
@@ -1398,11 +1449,13 @@ export default function Analytics() {
                 dot={false}
                 activeDot={{ r: 4 }}
                 name={`Visitors (${comparisonYear})`}
-              />
+              />}
+              {multiEstablishmentChart && data.seasonalSeries.map((series, index) => <Area key={series.key} type="monotone" dataKey={series.key} connectNulls={false} stroke={scopedLineColors[index % scopedLineColors.length]} strokeWidth={2} fill="none" dot={{ r: 3, fill: scopedLineColors[index % scopedLineColors.length] }} activeDot={{ r: 5 }} name={series.label} />)}
+              {multiEstablishmentChart && compareEnabled && data.comparisonSeasonalSeries.map((series, index) => <Area key={`comparison:${series.key}`} type="monotone" dataKey={`comparison:${series.key}`} connectNulls={false} stroke={scopedLineColors[index % scopedLineColors.length]} strokeDasharray="6 4" fill="none" dot={false} activeDot={{ r: 4 }} name={`${series.label} (${comparisonYear})`} />)}
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "dayTourVisitors").map((item) => (
-                <ReferenceDot key={`day-tour-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#E35D6A" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" color="#E35D6A" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
+                <ReferenceDot key={`day-tour-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B52A3B" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" color="#9F182D" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
               ))}
-              <Area
+              {!multiEstablishmentChart && <Area
                 type="monotone"
                 dataKey="guestCheckIns"
                 stroke="#38B2AC"
@@ -1411,8 +1464,8 @@ export default function Analytics() {
                 dot={{ r: 3, strokeWidth: 1, fill: "#38B2AC" }}
                 activeDot={{ r: 5 }}
                 name="Guest check-ins"
-              />
-              <Area
+              />}
+              {!multiEstablishmentChart && compareEnabled && data.comparisonAvailable && <Area
                 type="monotone"
                 dataKey="comparisonGuestCheckIns"
                 stroke="#E7A93B"
@@ -1421,19 +1474,20 @@ export default function Analytics() {
                 dot={false}
                 activeDot={{ r: 4 }}
                 name={`Guest check-ins (${comparisonYear})`}
-              />
+              />}
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "overnightGuestCheckIns").map((item) => (
-                <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#E35D6A" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" color="#E35D6A" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
+                <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B52A3B" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" color="#9F182D" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
               ))}
-              {seasonalPeak && (analysisPattern === "all" || analysisPattern === "seasonal-peak") && <>
-                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors} r={7} fill="#E7A93B" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Peak" color="#E7A93B" />} />
-                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.guestCheckIns} r={7} fill="#E7A93B" stroke="#fff" strokeWidth={2} isFront />
+              {!multiEstablishmentChart && seasonalPeak && (analysisPattern === "all" || analysisPattern === "seasonal-peak") && <>
+                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors} r={7} fill="#A66910" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Peak" color="#925400" />} />
+                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.guestCheckIns} r={7} fill="#A66910" stroke="#fff" strokeWidth={2} isFront />
               </>}
+              {scopedPeakDots.map((peak) => <ReferenceDot key={peak.key} x={peak.month} y={peak.value} r={6} fill={peak.color} stroke="#fff" strokeWidth={2} isFront />)}
             </AreaChart>
             </ResponsiveContainer>
           </div>
         ) : (
-          <div className="text-center py-12 text-gray-500">No seasonal data available</div>
+          <div className="analytics-chart-frame analytics-loading-anchor text-center py-12 text-gray-500" aria-busy={busySections.trends}>{busySections.trends && <AnalyticsSkeleton label="Tourism trends chart" variant="chart" />}No seasonal data available</div>
         )}
         </div>
         </div>
@@ -1459,15 +1513,17 @@ export default function Analytics() {
             <button type="button" onClick={() => { setOriginScopeFilter("ALL"); setOriginPage(0); }} className="analytics-origin-reset min-h-10 rounded-lg px-3 py-2 text-xs font-semibold text-[#193364] underline underline-offset-2" aria-label="Reset origin type filter"><RefreshCw aria-hidden="true" size={14} /> Reset filter</button>
           </div>
         </div>
-        <div className="analytics-origin-kpis mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="analytics-origin-kpis analytics-loading-anchor mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-busy={busySections.origins}>
+          {busySections.origins && <AnalyticsSkeleton label="Visitor origin totals" variant="compact" />}
           <div className="analytics-mini-card"><span className="analytics-kpi-icon"><Users aria-hidden="true" /></span><div><p>Total visitors (current)</p><strong>{data.originSummary.currentTotalVisitors.toLocaleString()}</strong><span>Selected period</span></div></div>
           <div className="analytics-mini-card is-positive"><span className="analytics-kpi-icon"><TrendingUp aria-hidden="true" /></span><div><p>Visitor change (absolute)</p><strong className={data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "text-emerald-700" : "text-red-700"}>{data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "+" : ""}{(data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors).toLocaleString()}</strong><span>Compared with {data.originComparisonLabel}</span></div></div>
           <div className="analytics-mini-card"><span className="analytics-kpi-icon"><Globe2 aria-hidden="true" /></span><div><p>Top origin</p><strong>{filteredOriginRows[0]?.origin || "N/A"}</strong><span>{filteredOriginRows[0] ? `${filteredOriginRows[0].marketShare.toFixed(1)}% share` : "No origin data"}</span></div></div>
           <div className="analytics-mini-card is-international"><span className="analytics-kpi-icon"><Plane aria-hidden="true" /></span><div><p>International share</p><strong>{data.originSummary.currentKnownVisitors > 0 ? `${((filteredOriginRows.filter((row) => row.scope === "International").reduce((sum, row) => sum + row.currentVisitors, 0) / data.originSummary.currentKnownVisitors) * 100).toFixed(1)}%` : "N/A"}</strong><span>Known-origin visitors</span></div></div>
         </div>
-        <div ref={originsTableRef} className="analytics-table-shell mt-4 max-h-[24rem] overflow-auto overscroll-contain touch-pan-x [-webkit-overflow-scrolling:touch]" aria-label="Visitor origins table">
-          <table className="w-full min-w-[45rem] table-fixed">
-            <colgroup><col className="w-[8%]" /><col className="w-[20%]" /><col className="w-[15%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[18%]" /></colgroup>
+        <div ref={originsTableRef} className="analytics-table-shell analytics-loading-anchor mt-4 max-h-[24rem] overflow-auto overscroll-contain touch-pan-x [-webkit-overflow-scrolling:touch]" aria-label="Visitor origins table" aria-busy={busySections.origins}>
+          {busySections.origins && <AnalyticsSkeleton label="Visitor origins table" />}
+          <table className="w-full min-w-[56rem] table-fixed">
+            <colgroup><col span={7} style={{ width: "calc(100% / 7)" }} /></colgroup>
             <thead className="sticky top-0 z-10 bg-gray-50 border-b border-gray-200"><tr>
               {['Rank', 'Origin', 'Scope', 'Current', 'Prior', 'Change', 'Share'].map((label) => <th key={label} className="px-2 py-2 text-left text-[9px] font-semibold uppercase tracking-wider text-gray-700 sm:px-3 sm:py-3 sm:text-xs">{label}</th>)}
             </tr></thead>
@@ -1495,7 +1551,7 @@ export default function Analytics() {
       </div>
 
       <div className="analytics-viewport-section analytics-performance-viewport">
-        <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activePerformanceRange.startDate} to ${activePerformanceRange.endDate}`} comparisonLabel={getComparisonLabel(performancePeriod, String(performancePeriod.year - 1))} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} establishments={availableEstablishments} period={performancePeriod} availableYears={availableYears} onPeriodChange={setPerformancePeriod} />
+        <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activePerformanceRange.startDate} to ${activePerformanceRange.endDate}`} comparisonLabel={getComparisonLabel(performancePeriod, String(performancePeriod.year - 1))} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} establishments={availableEstablishments} period={performancePeriod} availableYears={availableYears} loading={busySections.performance} onPeriodChange={(next) => { markSectionBusy("performance"); setPerformancePeriod(next); }} />
       </div>
 
     </div>

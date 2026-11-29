@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { PerformanceScoreRow } from '../../../lib/establishmentPerformanceScores';
 import { geminiService } from '../../../services/geminiService';
+import AnalyticsSkeleton from '../AnalyticsSkeleton';
 
 type Category = 'daytour' | 'overnight';
 export type PerformanceComparisonEvidence = {
@@ -27,6 +28,7 @@ type Props = {
   periodLabel: string;
   comparisonLabel: string;
   category: Category;
+  dataLoading?: boolean;
 };
 
 const labels = { daytour: 'Day Tour', overnight: 'Accommodation' } as const;
@@ -60,7 +62,7 @@ const buildFallback = (scores: PerformanceScoreRow[], comparison: PerformanceCom
   };
 };
 
-export default function PerformanceDecisionSupport({ scores, comparisonEvidence, periodLabel, comparisonLabel, category }: Props) {
+export default function PerformanceDecisionSupport({ scores, comparisonEvidence, periodLabel, comparisonLabel, category, dataLoading = false }: Props) {
   const [result, setResult] = useState<AiResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,9 +108,10 @@ export default function PerformanceDecisionSupport({ scores, comparisonEvidence,
       <div className="flex items-center gap-2 text-violet-800"><Sparkles className="h-4 w-4" /><h4 id="performance-ai-title" className="text-sm font-semibold text-[#183153]">AI Findings and Recommendations</h4></div>
       <button type="button" onClick={generate} disabled={loading} className="rounded-md bg-violet-700 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-violet-800 disabled:cursor-wait disabled:opacity-60">{loading ? 'Generating…' : 'Generate AI insight'}</button>
     </div>
-    <div className="analytics-decision-stack mt-2 grid grid-cols-1 gap-2">
-      <div className="analytics-decision-block is-finding rounded-lg border border-violet-100 bg-white/80"><p className="text-[11px] font-semibold text-violet-800">Key finding</p><p className="mt-1 text-xs text-[#334155]">{displayed.headline}. {displayed.summary}</p></div>
-      <div className="analytics-decision-block is-action rounded-lg border border-emerald-100 bg-white/80"><p className="text-[11px] font-semibold text-emerald-800">Recommended action</p><p className="mt-1 text-xs text-[#334155]">{displayed.recommendations[0] || "No evidence-bound action is available."}</p></div>
+    <div className="analytics-decision-stack analytics-loading-anchor mt-2 grid grid-cols-1 gap-2" aria-busy={dataLoading}>
+      {dataLoading && <AnalyticsSkeleton label="Performance findings" />}
+      <div className="analytics-decision-block is-finding rounded-lg border border-violet-100 bg-white/80"><p className="text-[11px] font-semibold text-violet-800">Key finding</p><p className="mt-1 text-xs text-[#334155]"><strong className="analytics-decision-headline">{displayed.headline}.</strong> {displayed.summary}</p></div>
+      <div className="analytics-decision-block is-action rounded-lg border border-emerald-100 bg-white/80"><p className="text-[11px] font-semibold text-emerald-800">Recommended action</p><p className="analytics-decision-action-text">{displayed.recommendations[0] || "No evidence-bound action is available."}</p></div>
     </div>
     {error && <p className="mt-3 text-xs font-medium text-rose-700">{error} Showing the deterministic evidence summary instead.</p>}
     {result?.generatedBy && <p className="mt-3 text-right text-[10px] font-semibold uppercase tracking-wide text-violet-700">{result.generatedBy}</p>}
