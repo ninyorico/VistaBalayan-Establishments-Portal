@@ -1216,7 +1216,7 @@ export default function Analytics() {
         {totalFindings > 0 && (
           <>
             <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-800">{totalFindings} finding{totalFindings === 1 ? "" : "s"}</p>
-            <div className={`grid grid-cols-1 gap-4 ${totalFindings > 1 ? "xl:grid-cols-2" : ""}`}>
+            <div className="grid grid-cols-1 gap-3">
               {visibleRelated.map((anomaly) => {
                 const matchingInsight = recommendationAssignments.assignments.get(anomaly.id);
                 const fallback = evidenceAwareFallbackDecisionSupport(anomaly);
@@ -1305,13 +1305,13 @@ export default function Analytics() {
             <p className="mt-1 text-xs text-slate-600"><span className="font-semibold text-[#193364]">Selected: {selectedYear}</span> vs <span className="font-semibold text-[#B7791F]">Comparison: {comparisonYear}</span> · solid lines are selected-period values; dashed lines are comparison-period values.</p>
             {anomalyMarkers.length > 0 && <p className="mt-1 text-xs font-medium text-red-700">Red markers identify periods with verified unusual declines. Review the related finding below for the evidence.</p>}
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-start gap-2">
-            {panelFilter("Filter this chart")}
-          </div>
         </div>
         <div className="analytics-trends-grid mt-4">
         <div className="analytics-chart-column min-w-0">
         <div className="analytics-inset rounded-2xl p-3" aria-label="Tourism pattern chart filter">
+          <div className="mb-3 flex flex-wrap items-center justify-start gap-2">
+            {panelFilter("Filter this chart")}
+          </div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Show pattern on this chart</p>
             <button type="button" onClick={() => setAnalysisPattern("all")} className="text-xs font-semibold text-[#193364] underline underline-offset-2">Reset chart filter</button>
@@ -1322,7 +1322,7 @@ export default function Analytics() {
         </div>
         {chartData.length > 0 ? (
           <div className="-mx-2 sm:mx-0">
-            <ResponsiveContainer width="100%" height={350}>
+            <ResponsiveContainer width="100%" height={286}>
               <AreaChart data={chartData} margin={{ top: 8, right: 4, left: 4, bottom: 8 }}>
                 <defs>
                   <linearGradient id="analyticsVisitorFill" x1="0" y1="0" x2="0" y2="1">
@@ -1356,7 +1356,7 @@ export default function Analytics() {
                 name={`Visitors (${comparisonYear})`}
               />
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "dayTourVisitors").map((item) => (
-                <ReferenceDot key={`day-tour-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B42318" stroke="#fff" strokeWidth={2} isFront label={{ value: "Drop", position: "top", offset: 14, fill: "#B42318", fontSize: 11, fontWeight: 700 }} />
+                <ReferenceDot key={`day-tour-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B42318" stroke="#fff" strokeWidth={2} isFront label={{ value: `Drop ${String(item.month)}: ${Number(item.value).toLocaleString()} visitors`, position: "top", offset: 14, fill: "#B42318", fontSize: 10, fontWeight: 700 }} />
               ))}
               <Area
                 type="monotone"
@@ -1379,10 +1379,10 @@ export default function Analytics() {
                 name={`Guest check-ins (${comparisonYear})`}
               />
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "overnightGuestCheckIns").map((item) => (
-                <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B42318" stroke="#fff" strokeWidth={2} isFront label={{ value: "Drop", position: "top", offset: 14, fill: "#B42318", fontSize: 11, fontWeight: 700 }} />
+                <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B42318" stroke="#fff" strokeWidth={2} isFront label={{ value: `Drop ${String(item.month)}: ${Number(item.value).toLocaleString()} check-ins`, position: "top", offset: 14, fill: "#B42318", fontSize: 10, fontWeight: 700 }} />
               ))}
               {seasonalPeak && (analysisPattern === "all" || analysisPattern === "seasonal-peak") && <>
-                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors} r={7} fill="#193364" stroke="#fff" strokeWidth={2} isFront label={{ value: "Peak", position: "bottom", offset: 12, fill: "#193364", fontSize: 11, fontWeight: 700 }} />
+                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors} r={7} fill="#193364" stroke="#fff" strokeWidth={2} isFront label={{ value: `Peak ${seasonalPeak.month}: ${seasonalPeak.visitors.toLocaleString()} visitors`, position: "bottom", offset: 12, fill: "#193364", fontSize: 10, fontWeight: 700 }} />
                 <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.guestCheckIns} r={7} fill="#D69A3A" stroke="#fff" strokeWidth={2} isFront />
               </>}
             </AreaChart>
@@ -1391,10 +1391,6 @@ export default function Analytics() {
         ) : (
           <div className="text-center py-12 text-gray-500">No seasonal data available</div>
         )}
-        <div className="analytics-chart-callouts mt-2 flex flex-wrap gap-2" aria-label="Chart evidence callouts">
-          {seasonalPeak && <span className="rounded-lg border border-[#B7C5D7] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#193364]">Peak · {seasonalPeak.month} · {seasonalPeak.visitors.toLocaleString()} visitors</span>}
-          {anomalyMarkers.filter((item) => item.metric === "dayTourVisitors" || item.metric === "overnightGuestCheckIns").map((item) => <span key={`callout-${item.anomaly.id}`} className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-800">Drop · {item.month} · {item.value.toLocaleString()} {item.metric === "overnightGuestCheckIns" ? "check-ins" : "visitors"}</span>)}
-        </div>
         </div>
         {renderRelatedAiFindings(["dayTourVisitors", "overnightGuestCheckIns", "seasonality"])}
         </div>

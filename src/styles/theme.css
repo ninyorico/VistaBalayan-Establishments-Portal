@@ -669,3 +669,49 @@ input {
   font-weight: var(--font-weight-normal);
   line-height: 1.5;
 }
+
+/* Analytics refinement: compact at laptop height while preserving the neumorphic system. */
+.analytics-page .analytics-trends-grid,
+.analytics-page .analytics-performance-lower {
+  gap: .85rem;
+  align-items: start;
+}
+
+.analytics-page [aria-label="AI findings related to this chart"] {
+  max-height: 29rem;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.analytics-page [aria-label="AI findings related to this chart"] > div:last-child {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: .65rem;
+}
+
+.analytics-page .analytics-mini-card,
+.analytics-page .analytics-weight-card {
+  padding: .75rem;
+}
+
+.analytics-page .analytics-weight-card {
+  min-height: 2.6rem;
+}
+
+.analytics-page .analytics-performance-lower .analytics-composition-card,
+.analytics-page .analytics-decision-support {
+  min-height: 0;
+}
+
+@media (min-width: 1024px) {
+  .analytics-page .analytics-neumorphic-section {
+    border-radius: 1.5rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .analytics-page [aria-label="AI findings related to this chart"] {
+    max-height: none;
+    padding: .85rem;
+  }
+}

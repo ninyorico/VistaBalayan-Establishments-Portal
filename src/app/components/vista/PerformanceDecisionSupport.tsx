@@ -101,7 +101,7 @@ export default function PerformanceDecisionSupport({ scores, comparisonEvidence,
     }
   };
 
-  return <section className="analytics-decision-support rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-sky-50 p-4 shadow-sm" aria-labelledby="performance-ai-title">
+  return <section className="analytics-decision-support analytics-inset rounded-2xl p-3" aria-labelledby="performance-ai-title">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div><div className="flex items-center gap-2 text-violet-800"><Sparkles className="h-4 w-4" /><p className="text-xs font-semibold uppercase tracking-[0.16em]">AI-assisted, evidence-bound</p></div><h4 id="performance-ai-title" className="mt-1 text-lg font-semibold text-[#183153]">Decision support for {labels[category]}</h4><p className="mt-1 text-xs text-[#64748B]">{periodLabel} compared with {comparisonLabel}. This panel explains measurable drivers; it does not infer customer service or causation.</p></div>
       <button type="button" onClick={generate} disabled={loading} className="rounded-md bg-violet-700 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-violet-800 disabled:cursor-wait disabled:opacity-60">{loading ? 'Generating…' : 'Generate AI insight'}</button>
