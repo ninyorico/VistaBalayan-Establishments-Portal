@@ -1,0 +1,10 @@
+{
+  "description": "A setup-focused project workspace for verifying bootstrap readiness and preparing deployment and preview workflows for imported projects.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
