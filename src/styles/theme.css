@@ -2287,6 +2287,85 @@ input {
   flex: 1 1 13.5rem;
 }
 
+/* Visitor origins: labels above a single row of controls on wide screens. */
+.analytics-page .analytics-origins-filterbar {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.35fr) minmax(7rem, 1fr) minmax(6.5rem, .85fr) minmax(6.5rem, .85fr) minmax(11rem, 1.6fr) auto;
+  grid-template-areas:
+    "scope-label compare-label period-label selection-label type-label ."
+    "scope-control compare-control period-control period-control type-control reset";
+  align-items: end;
+  gap: .35rem .65rem;
+  width: 100%;
+  min-width: 0;
+}
+.analytics-page .analytics-panel-filter.is-origins { display: contents; }
+.analytics-page .analytics-panel-filter.is-origins > p:nth-of-type(1) { grid-area: scope-label; }
+.analytics-page .analytics-panel-filter.is-origins > details { grid-area: scope-control; width: 100%; min-width: 0; max-width: none; }
+.analytics-page .analytics-panel-filter.is-origins > p:nth-of-type(2) { grid-area: compare-label; }
+.analytics-page .analytics-panel-filter.is-origins > select { grid-area: compare-control; width: 100%; min-width: 0; flex: none; }
+.analytics-page .analytics-panel-filter.is-origins > p:nth-of-type(3) { grid-area: period-label; }
+.analytics-page .analytics-panel-filter.is-origins > .analytics-period-selection-label { grid-area: selection-label; }
+.analytics-page .analytics-panel-filter.is-origins > .analytics-period-filter {
+  grid-area: period-control;
+  width: 100%;
+  max-width: none;
+  gap: .65rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.analytics-page .analytics-panel-filter.is-origins > .analytics-period-filter.period-quarter,
+.analytics-page .analytics-panel-filter.is-origins > .analytics-period-filter.period-week,
+.analytics-page .analytics-panel-filter.is-origins > .analytics-period-filter.period-custom {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.analytics-page .analytics-origins-filterbar .analytics-panel-filter > p,
+.analytics-page .analytics-origin-type-label {
+  color: var(--analytics-text);
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.analytics-page .analytics-origin-type-label { grid-area: type-label; }
+.analytics-page .analytics-origin-type-select { grid-area: type-control; width: 100%; min-width: 0; }
+.analytics-page .analytics-origin-reset {
+  grid-area: reset;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  white-space: nowrap;
+  border: 1px solid #D2D8E0;
+  background: #E0E5EC;
+  box-shadow: 3px 3px 7px rgba(163,177,198,.35), -3px -3px 7px rgba(255,255,255,.65);
+}
+@media (max-width: 1100px) {
+  .analytics-page .analytics-origins-filterbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "scope-label compare-label" "scope-control compare-control"
+      "period-label selection-label" "period-control period-control"
+      "type-label ." "type-control reset";
+  }
+}
+@media (max-width: 560px) {
+  .analytics-page .analytics-origins-filterbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "scope-label" "scope-control" "compare-label" "compare-control"
+      "period-label" "selection-label" "period-control"
+      "type-label" "type-control" "reset";
+  }
+  .analytics-page .analytics-panel-filter.is-origins > .analytics-period-filter,
+  .analytics-page .analytics-panel-filter.is-origins > .analytics-period-filter.period-quarter,
+  .analytics-page .analytics-panel-filter.is-origins > .analytics-period-filter.period-week,
+  .analytics-page .analytics-panel-filter.is-origins > .analytics-period-filter.period-custom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .analytics-page .analytics-origin-reset { justify-self: start; }
+}
+
 .analytics-page .analytics-trend-filter-box {
   border: 1px solid #B8D4FB;
   border-radius: .8rem;

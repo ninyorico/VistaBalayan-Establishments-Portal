@@ -947,7 +947,7 @@ export default function Analytics() {
             ? "Year / week"
             : "Date range";
     return (
-      <div className={`analytics-panel-filter ${section === "trends" ? "is-trends" : ""} flex w-full min-w-0 flex-col items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-2`}>
+      <div className={`analytics-panel-filter ${section === "trends" ? "is-trends" : "is-origins"} flex w-full min-w-0 flex-col items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-2`}>
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Scope</p>
         <details className="group relative w-full sm:w-64">
           <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-700 shadow-sm [&::-webkit-details-marker]:hidden">
@@ -962,8 +962,8 @@ export default function Analytics() {
         <select value={comparisonYear} onChange={(event) => setComparisonYear(event.target.value)} aria-label="Select comparison year" className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm">
           {analyticsYears.map((year) => <option key={year} value={year}>{year}</option>)}
         </select>
-        <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">{label}</p>
-        {section === "trends" && <p className="analytics-period-selection-label shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{periodSelectionLabel}</p>}
+        <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">{section === "origins" ? "Period" : label}</p>
+        <p className="analytics-period-selection-label shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{periodSelectionLabel}</p>
         <ReportPeriodFilter value={analyticsPeriod} availableYears={analyticsYears.map(Number)} onChange={setAnalyticsPeriod} className={`analytics-period-filter period-${analyticsPeriod.type} w-full sm:w-auto`} />
       </div>
     );
@@ -1432,12 +1432,13 @@ export default function Analytics() {
               <p className="mt-1 text-xs text-gray-500">Known-origin share excludes unknown origins; growth compares the selected period with its configured comparable period.</p>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-start gap-2">
+          <div className="analytics-origins-filterbar mt-3" role="group" aria-label="Visitor origins filters">
             {panelFilter("Visitor origins filters", "origins")}
-            <select value={originScopeFilter} onChange={(event) => { setOriginScopeFilter(event.target.value as OriginScope | "ALL"); setOriginPage(0); }} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" aria-label="Filter domestic or international visitor origins">
+            <label htmlFor="analytics-origin-type" className="analytics-origin-type-label">Origin type</label>
+            <select id="analytics-origin-type" value={originScopeFilter} onChange={(event) => { setOriginScopeFilter(event.target.value as OriginScope | "ALL"); setOriginPage(0); }} className="analytics-origin-type-select min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
               <option value="ALL">Domestic & international</option><option value="Domestic">Domestic</option><option value="International">International</option>
             </select>
-            <button type="button" onClick={() => { setOriginScopeFilter("ALL"); setOriginPage(0); }} className="min-h-10 rounded-lg px-3 py-2 text-xs font-semibold text-[#193364] underline underline-offset-2">Reset</button>
+            <button type="button" onClick={() => { setOriginScopeFilter("ALL"); setOriginPage(0); }} className="analytics-origin-reset min-h-10 rounded-lg px-3 py-2 text-xs font-semibold text-[#193364] underline underline-offset-2" aria-label="Reset origin type filter"><RefreshCw aria-hidden="true" size={14} /> Reset filter</button>
           </div>
         </div>
         <div className="analytics-origin-kpis mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
