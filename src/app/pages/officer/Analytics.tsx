@@ -299,6 +299,7 @@ export default function Analytics() {
   const [availableYears, setAvailableYears] = useState<number[]>([currentDate.getFullYear() - 2, currentDate.getFullYear() - 1, currentDate.getFullYear()]);
   const [analysisPattern, setAnalysisPattern] = useState<AnalyticsPattern>("all");
   const [originScopeFilter, setOriginScopeFilter] = useState<OriginScope | "ALL">("ALL");
+  const [originPage, setOriginPage] = useState(0);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
 
 
@@ -1246,6 +1247,10 @@ export default function Analytics() {
       return verifiedChartMonths.has(month) ? item : { ...item, visitors: null, guestCheckIns: null };
     });
   const filteredOriginRows = data.visitorOrigins.filter((row) => originScopeFilter === "ALL" || row.scope === originScopeFilter);
+  const originPageSize = 7;
+  const originPageCount = Math.max(1, Math.ceil(filteredOriginRows.length / originPageSize));
+  const safeOriginPage = Math.min(originPage, originPageCount - 1);
+  const visibleOriginRows = filteredOriginRows.slice(safeOriginPage * originPageSize, safeOriginPage * originPageSize + originPageSize);
 
   return (
     <div className="analytics-page space-y-6">
@@ -1404,10 +1409,10 @@ export default function Analytics() {
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-start gap-2">
             {panelFilter("Visitor origins filters", "origins")}
-            <select value={originScopeFilter} onChange={(event) => setOriginScopeFilter(event.target.value as OriginScope | "ALL")} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" aria-label="Filter domestic or international visitor origins">
+            <select value={originScopeFilter} onChange={(event) => { setOriginScopeFilter(event.target.value as OriginScope | "ALL"); setOriginPage(0); }} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" aria-label="Filter domestic or international visitor origins">
               <option value="ALL">Domestic & international</option><option value="Domestic">Domestic</option><option value="International">International</option>
             </select>
-            <button type="button" onClick={() => setOriginScopeFilter("ALL")} className="min-h-10 rounded-lg px-3 py-2 text-xs font-semibold text-[#193364] underline underline-offset-2">Reset</button>
+            <button type="button" onClick={() => { setOriginScopeFilter("ALL"); setOriginPage(0); }} className="min-h-10 rounded-lg px-3 py-2 text-xs font-semibold text-[#193364] underline underline-offset-2">Reset</button>
           </div>
         </div>
         <div className="analytics-origin-kpis mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -1423,8 +1428,8 @@ export default function Analytics() {
               {['Rank', 'Origin', 'Scope', 'Current', 'Prior', 'Change', 'Share', 'Share (Distribution)'].map((label) => <th key={label} className="px-2 py-2 text-left text-[9px] font-semibold uppercase tracking-wider text-gray-700 sm:px-3 sm:py-3 sm:text-xs">{label}</th>)}
             </tr></thead>
             <tbody className="divide-y divide-gray-200">
-              {filteredOriginRows.length > 0 ? filteredOriginRows.map((origin, index) => <tr key={`${origin.scope}-${origin.origin}`} className="hover:bg-gray-50">
-                <td className="px-2 py-2 text-xs font-semibold text-gray-500 sm:px-3 sm:py-2">{index + 1}</td>
+              {visibleOriginRows.length > 0 ? visibleOriginRows.map((origin, index) => <tr key={`${origin.scope}-${origin.origin}`} className="hover:bg-gray-50">
+                <td className="px-2 py-2 text-xs font-semibold text-gray-500 sm:px-3 sm:py-2">{safeOriginPage * originPageSize + index + 1}</td>
                 <td className="px-2 py-2 text-xs font-medium text-gray-900 sm:px-3 sm:py-2">{origin.origin}</td>
                 <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.scope}</td>
                 <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.currentVisitors.toLocaleString()}</td>
@@ -1436,6 +1441,14 @@ export default function Analytics() {
             </tbody>
           </table>
         </div>
+        {filteredOriginRows.length > originPageSize && <div className="mt-3 flex items-center justify-between text-xs text-gray-600">
+          <span>Showing {safeOriginPage * originPageSize + 1}-{Math.min((safeOriginPage + 1) * originPageSize, filteredOriginRows.length)} of {filteredOriginRows.length} origins</span>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setOriginPage((page) => Math.max(0, page - 1))} disabled={safeOriginPage === 0} className="rounded-lg px-2 py-1 font-semibold text-[#193364] disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+            <span>Page {safeOriginPage + 1} of {originPageCount}</span>
+            <button type="button" onClick={() => setOriginPage((page) => Math.min(originPageCount - 1, page + 1))} disabled={safeOriginPage >= originPageCount - 1} className="rounded-lg px-2 py-1 font-semibold text-[#193364] disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+          </div>
+        </div>}
       </div>
 
       <div id="analytics-performance">

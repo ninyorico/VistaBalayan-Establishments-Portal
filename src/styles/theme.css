@@ -155,6 +155,108 @@
 @layer components {
   .analytics-page {
     color: #3D4852;
+    gap: 1rem;
+  }
+
+  /* Figma Analytics visual language, applied only to the live Analytics page. */
+  .analytics-page [data-analytics-kpi-row="mobile-one-row"] > div {
+    min-width: 0;
+    border: 0 !important;
+    border-radius: 1.35rem;
+    background: #E0E5EC !important;
+    box-shadow: 8px 8px 16px rgba(174,184,196,.62), -8px -8px 16px rgba(255,255,255,.82) !important;
+  }
+
+  .analytics-page button,
+  .analytics-page select,
+  .analytics-page input {
+    font-family: inherit;
+  }
+
+  .analytics-page select,
+  .analytics-page input {
+    border-color: rgba(163,177,198,.72) !important;
+    background: #E0E5EC !important;
+    box-shadow: inset 2px 2px 5px rgba(174,184,196,.45), inset -2px -2px 5px rgba(255,255,255,.72);
+  }
+
+  .analytics-page .analytics-inset button:not([class*="bg-[#193364"]),
+  .analytics-page .analytics-inset select {
+    border-color: transparent;
+    background: #E0E5EC;
+    box-shadow: 3px 3px 7px rgba(174,184,196,.55), -3px -3px 7px rgba(255,255,255,.76);
+  }
+
+  .analytics-page .analytics-inset button[aria-pressed="true"] {
+    box-shadow: inset 3px 3px 6px rgba(16,67,145,.25), 0 0 0 1px rgba(108,99,255,.12);
+  }
+
+  .analytics-page .analytics-trends-grid {
+    align-items: start;
+  }
+
+  .analytics-page .analytics-chart-column > .analytics-inset {
+    padding: .85rem 1rem;
+  }
+
+  .analytics-page .analytics-chart-column .recharts-responsive-container {
+    min-height: 16rem;
+  }
+
+  .analytics-page .analytics-chart-column .recharts-wrapper,
+  .analytics-page .analytics-chart-column .recharts-surface {
+    overflow: visible;
+  }
+
+  .analytics-page .analytics-chart-column .recharts-default-legend {
+    margin-top: .25rem !important;
+    padding-top: .25rem !important;
+  }
+
+  .analytics-page .analytics-chart-column .recharts-legend-item-text {
+    color: #3D4852 !important;
+    font-size: .72rem;
+    font-weight: 700;
+  }
+
+  .analytics-page .analytics-origin-kpis .analytics-mini-card {
+    min-height: 5.35rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .analytics-page .analytics-table-shell {
+    border-radius: 1.25rem;
+    overflow: auto;
+  }
+
+  .analytics-page .analytics-table-shell thead {
+    background: rgba(224,229,236,.92) !important;
+  }
+
+  .analytics-page .analytics-table-shell tbody tr:hover {
+    background: rgba(255,255,255,.22) !important;
+  }
+
+  .analytics-page .analytics-decision-support {
+    border: 0 !important;
+    background: #E0E5EC !important;
+    box-shadow: inset 4px 4px 8px rgba(174,184,196,.60), inset -4px -4px 8px rgba(255,255,255,.85) !important;
+  }
+
+  .analytics-page .analytics-decision-support > div > button,
+  .analytics-page [aria-label="AI findings related to this chart"] button[class*="bg-[#193364"] {
+    border-radius: 1rem;
+    box-shadow: 3px 3px 7px rgba(174,184,196,.55), -3px -3px 7px rgba(255,255,255,.72);
+  }
+
+  .analytics-page .analytics-decision-support > div > div > div,
+  .analytics-page .analytics-decision-support > div + div > div {
+    border-color: transparent !important;
+    border-radius: 1rem;
+    background: rgba(224,229,236,.74) !important;
+    box-shadow: inset 3px 3px 6px rgba(174,184,196,.38), inset -3px -3px 6px rgba(255,255,255,.68);
   }
 
   .analytics-page .analytics-neumorphic-section {
