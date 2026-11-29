@@ -293,6 +293,7 @@ export default function Analytics() {
   const [aiRefreshError, setAiRefreshError] = useState<string | null>(null);
   const [feedbackSort, setFeedbackSort] = useState<"satisfaction" | "rating" | "positive" | "count">("satisfaction");
   const [selectedEstablishmentIds, setSelectedEstablishmentIds] = useState<string[]>([]);
+  const [originEstablishmentIds, setOriginEstablishmentIds] = useState<string[]>([]);
   const selectedEstablishmentId = selectedEstablishmentIds.length === 1 ? selectedEstablishmentIds[0] : "";
   const [availableEstablishments, setAvailableEstablishments] = useState<Establishment[]>([]);
   const [availableYears, setAvailableYears] = useState<number[]>([currentDate.getFullYear() - 2, currentDate.getFullYear() - 1, currentDate.getFullYear()]);
@@ -307,7 +308,7 @@ export default function Analytics() {
       fetchAnalytics();
     }, hasLoadedRef.current ? 250 : 0);
     return () => window.clearTimeout(timer);
-  }, [analyticsPeriod, comparisonYear, selectedEstablishmentIds]);
+  }, [analyticsPeriod, comparisonYear, selectedEstablishmentIds, originEstablishmentIds]);
 
   const fetchAnalytics = async () => {
     if (hasLoadedRef.current) {
@@ -337,8 +338,6 @@ export default function Analytics() {
           .gte("report_date", range.startDate)
           .lte("report_date", range.endDate)
           .order("report_date", { ascending: true });
-        if (selectedEstablishmentIds.length === 1) query = query.eq("establishment_id", selectedEstablishmentIds[0]);
-        if (selectedEstablishmentIds.length > 1) query = query.in("establishment_id", selectedEstablishmentIds);
         const { data, error } = await query.range(page * pageSize, (page + 1) * pageSize - 1);
 
         if (error) return { data: null, error };
@@ -361,8 +360,6 @@ export default function Analytics() {
           .from(table)
           .select(select)
           .order(orderColumn, { ascending: true });
-        if (selectedEstablishmentIds.length === 1) query = query.eq("establishment_id", selectedEstablishmentIds[0]);
-        if (selectedEstablishmentIds.length > 1) query = query.in("establishment_id", selectedEstablishmentIds);
         const { data, error } = await query.range(page * pageSize, (page + 1) * pageSize - 1);
         if (error) return { data: null, error };
         allRows.push(...((data || []) as unknown as Record<string, unknown>[]));
@@ -408,31 +405,29 @@ export default function Analytics() {
       .order("created_at", { ascending: false })
       .limit(MAX_AI_ITEMS);
     const scopedAiInsightQuery = selectedEstablishmentId ? aiInsightQuery.eq("establishment_id", selectedEstablishmentId) : aiInsightQuery.is("establishment_id", null);
-    const feedbackSummaryQuery = selectedEstablishmentId
-      ? supabase.from("establishment_rating_summaries").select("establishment_id,average_rating,rating_count,positive_rating_percentage,customer_satisfaction_score,feedback_eligibility").eq("establishment_id", selectedEstablishmentId)
-      : supabase.from("establishment_rating_summaries").select("establishment_id,average_rating,rating_count,positive_rating_percentage,customer_satisfaction_score,feedback_eligibility");
+    const feedbackSummaryQuery = supabase.from("establishment_rating_summaries").select("establishment_id,average_rating,rating_count,positive_rating_percentage,customer_satisfaction_score,feedback_eligibility");
     const demoRatingQuery = selectedEstablishmentId
-      ? supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentId).eq("reporting_year", Number(selectedYear))
+      ? supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("reporting_year", Number(selectedYear))
       : supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("reporting_year", Number(selectedYear));
     const demoVisitorQuery = selectedEstablishmentIds.length === 1
-      ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentIds[0]).eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
+      ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
       : selectedEstablishmentIds.length > 1
-        ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").in("establishment_id", selectedEstablishmentIds).eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
+        ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
         : supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate);
     const demoComparisonVisitorQuery = selectedEstablishmentIds.length === 1
-      ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentIds[0]).eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
+      ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
       : selectedEstablishmentIds.length > 1
-        ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").in("establishment_id", selectedEstablishmentIds).eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
+        ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
         : supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate);
     const demoAccommodationQuery = selectedEstablishmentIds.length === 1
-      ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentIds[0]).eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
+      ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
       : selectedEstablishmentIds.length > 1
-        ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").in("establishment_id", selectedEstablishmentIds).eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
+        ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
         : supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate);
     const demoComparisonAccommodationQuery = selectedEstablishmentIds.length === 1
-      ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("establishment_id", selectedEstablishmentIds[0]).eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
+      ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
       : selectedEstablishmentIds.length > 1
-        ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").in("establishment_id", selectedEstablishmentIds).eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
+        ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
         : supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate);
 
     const [
@@ -511,15 +506,18 @@ export default function Analytics() {
     const establishments = (establishmentData || []) as Establishment[];
     setAvailableEstablishments(establishments);
     if (availableYearsResult.length > 0) setAvailableYears(availableYearsResult);
-    const visitors = (visitorData || []) as unknown as VisitorReport[];
-    const accommodations = (accommodationData || []) as unknown as AccommodationReport[];
+    const allVisitors = (visitorData || []) as unknown as VisitorReport[];
+    const allAccommodations = (accommodationData || []) as unknown as AccommodationReport[];
+    const scopeRows = <T extends { establishment_id: string }>(rows: T[], ids: string[]) => ids.length === 0 ? rows : rows.filter((row) => ids.includes(row.establishment_id));
+    const visitors = scopeRows(allVisitors, selectedEstablishmentIds);
+    const accommodations = scopeRows(allAccommodations, selectedEstablishmentIds);
     const demoVisitors = (demoVisitorResult.data || []) as unknown as AnalyticsDemoVisitorReport[];
     const demoComparisonVisitors = (demoComparisonVisitorResult.data || []) as unknown as AnalyticsDemoVisitorReport[];
     const demoAccommodations = (demoAccommodationResult.data || []) as unknown as AnalyticsDemoAccommodationReport[];
     const demoComparisonAccommodations = (demoComparisonAccommodationResult.data || []) as unknown as AnalyticsDemoAccommodationReport[];
-    const performanceVisitors: VisitorReport[] = [...visitors, ...demoVisitors];
+    const performanceVisitors: VisitorReport[] = [...allVisitors, ...demoVisitors];
     const performanceComparisonVisitors: VisitorReport[] = [...((comparisonVisitorResult.data || []) as unknown as VisitorReport[]), ...demoComparisonVisitors];
-    const performanceAccommodations: AccommodationReport[] = [...accommodations, ...demoAccommodations];
+    const performanceAccommodations: AccommodationReport[] = [...allAccommodations, ...demoAccommodations];
     const performanceComparisonAccommodations: AccommodationReport[] = [...((comparisonAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoComparisonAccommodations];
     const comparisonVisitors = (comparisonVisitorResult.data || []) as unknown as VisitorReport[];
     const comparisonAccommodations = (comparisonAccommodationResult.data || []) as unknown as AccommodationReport[];
@@ -535,20 +533,20 @@ export default function Analytics() {
 
     const performancePeriods: Record<string, PerformanceInputWithMode[]> = {};
     const performancePeriodKeys = Array.from(new Set([
-      ...visitors.map((item) => monthKey(item.report_date)),
-      ...accommodations.map((item) => monthKey(item.report_date)),
+      ...performanceVisitors.map((item) => monthKey(item.report_date)),
+      ...performanceAccommodations.map((item) => monthKey(item.report_date)),
     ])).sort();
     performancePeriodKeys.forEach((periodKey) => {
       const visitorTotals = new Map<string, number>();
       const visitorReportIds = new Set<string>();
-      visitors.filter((item) => monthKey(item.report_date) === periodKey).forEach((item) => {
+      performanceVisitors.filter((item) => monthKey(item.report_date) === periodKey).forEach((item) => {
         const current = visitorTotals.get(item.establishment_id) || 0;
         visitorTotals.set(item.establishment_id, current + (item.total_guests ?? 0));
         visitorReportIds.add(item.establishment_id);
       });
       const overnightTotals = new Map<string, number>();
       const overnightReportIds = new Set<string>();
-      accommodations.filter((item) => monthKey(item.report_date) === periodKey).forEach((item) => {
+      performanceAccommodations.filter((item) => monthKey(item.report_date) === periodKey).forEach((item) => {
         const current = overnightTotals.get(item.establishment_id) || 0;
         overnightTotals.set(item.establishment_id, current + (item.total_check_ins ?? 0));
         overnightReportIds.add(item.establishment_id);
@@ -566,14 +564,14 @@ export default function Analytics() {
     performanceYearKeys.forEach((performanceYear) => {
       const visitorTotals = new Map<string, number>();
       const visitorReportIds = new Set<string>();
-      visitors.filter((item) => item.report_date.startsWith(`${performanceYear}-`)).forEach((item) => {
+      performanceVisitors.filter((item) => item.report_date.startsWith(`${performanceYear}-`)).forEach((item) => {
         const current = visitorTotals.get(item.establishment_id) || 0;
         visitorTotals.set(item.establishment_id, current + (item.total_guests ?? 0));
         visitorReportIds.add(item.establishment_id);
       });
       const overnightTotals = new Map<string, number>();
       const overnightReportIds = new Set<string>();
-      accommodations.filter((item) => item.report_date.startsWith(`${performanceYear}-`)).forEach((item) => {
+      performanceAccommodations.filter((item) => item.report_date.startsWith(`${performanceYear}-`)).forEach((item) => {
         const current = overnightTotals.get(item.establishment_id) || 0;
         overnightTotals.set(item.establishment_id, current + (item.total_check_ins ?? 0));
         overnightReportIds.add(item.establishment_id);
@@ -678,8 +676,10 @@ export default function Analytics() {
       });
       return { counts, total, unknown };
     };
-    const currentOrigins = aggregateOrigins(visitors);
-    const previousOrigins = aggregateOrigins(comparisonVisitors);
+    const originVisitors = scopeRows(allVisitors, originEstablishmentIds);
+    const originComparisonVisitors = scopeRows(comparisonVisitors, originEstablishmentIds);
+    const currentOrigins = aggregateOrigins(originVisitors);
+    const previousOrigins = aggregateOrigins(originComparisonVisitors);
     const originKeys = new Set([...currentOrigins.counts.keys(), ...previousOrigins.counts.keys()]);
     const originMetrics = buildVisitorOriginMetrics([...originKeys].map((key) => {
       const current = currentOrigins.counts.get(key);
@@ -903,9 +903,11 @@ export default function Analytics() {
   }
 
   const analyticsYears = availableYears;
-  const panelFilter = (label: string) => {
+  const panelFilter = (label: string, section: "trends" | "origins" = "trends") => {
     const activeEstablishments = availableEstablishments.filter((establishment) => establishment.status === "active").sort((a, b) => a.name.localeCompare(b.name));
-    const scopeLabel = selectedEstablishmentIds.length === 0 ? "All establishments" : `${selectedEstablishmentIds.length} establishment${selectedEstablishmentIds.length === 1 ? "" : "s"} selected`;
+    const ids = section === "origins" ? originEstablishmentIds : selectedEstablishmentIds;
+    const setIds = section === "origins" ? setOriginEstablishmentIds : setSelectedEstablishmentIds;
+    const scopeLabel = ids.length === 0 ? "All establishments" : `${ids.length} establishment${ids.length === 1 ? "" : "s"} selected`;
     return (
       <div className="flex w-full min-w-0 flex-col items-stretch gap-1 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-2">
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Scope</p>
@@ -914,8 +916,8 @@ export default function Analytics() {
             <span className="truncate">{scopeLabel}</span><span aria-hidden="true" className="ml-2 text-slate-400 transition group-open:rotate-180">▾</span>
           </summary>
           <div className="absolute right-0 z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
-            <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"><input type="checkbox" checked={selectedEstablishmentIds.length === 0} onChange={() => setSelectedEstablishmentIds([])} /> All establishments</label>
-            {activeEstablishments.map((establishment) => <label key={establishment.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-slate-700 hover:bg-slate-50"><input type="checkbox" checked={selectedEstablishmentIds.includes(establishment.id)} onChange={(event) => setSelectedEstablishmentIds(event.target.checked ? [...selectedEstablishmentIds, establishment.id] : selectedEstablishmentIds.filter((id) => id !== establishment.id))} /> <span className="truncate">{establishment.name}</span></label>)}
+            <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"><input type="checkbox" checked={ids.length === 0} onChange={() => setIds([])} /> All establishments</label>
+            {activeEstablishments.map((establishment) => <label key={establishment.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-slate-700 hover:bg-slate-50"><input type="checkbox" checked={ids.includes(establishment.id)} onChange={(event) => setIds(event.target.checked ? [...ids, establishment.id] : ids.filter((id) => id !== establishment.id))} /> <span className="truncate">{establishment.name}</span></label>)}
           </div>
         </details>
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Compare with</p>
@@ -1389,7 +1391,7 @@ export default function Analytics() {
             <p className="mt-1 text-xs text-gray-500">Known-origin share excludes unknown origins; growth compares the selected period with its configured comparable period.</p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
-            {panelFilter("Visitor origins filters")}
+            {panelFilter("Visitor origins filters", "origins")}
             <select value={originScopeFilter} onChange={(event) => setOriginScopeFilter(event.target.value as OriginScope | "ALL")} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" aria-label="Filter domestic or international visitor origins">
               <option value="ALL">Domestic & international</option><option value="Domestic">Domestic</option><option value="International">International</option>
             </select>
@@ -1416,8 +1418,7 @@ export default function Analytics() {
       </div>
 
       <div id="analytics-performance">
-        <div className="mb-3 flex justify-end">{panelFilter("Performance filters")}</div>
-        <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate}`} comparisonLabel={data.comparisonLabel} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} />
+        <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate}`} comparisonLabel={data.comparisonLabel} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} establishments={availableEstablishments} />
       </div>
 
     </div>

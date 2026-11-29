@@ -4,6 +4,7 @@ import type { PerformanceClassification } from "../../../lib/performanceClassifi
 import { classifyPerformance } from "../../../lib/performanceClassification";
 import type { PerformanceScoreRow } from "../../../lib/establishmentPerformanceScores";
 import type { ReportingMode } from "../../../lib/establishmentReportForms";
+import { getEstablishmentReportingMode } from "../../../lib/establishmentReportForms";
 import { useDominantAxisTableScroll } from "../../../hooks/useDominantAxisTableScroll";
 import PerformanceDecisionSupport, { type PerformanceComparisonEvidence } from "./PerformanceDecisionSupport";
 
@@ -24,6 +25,7 @@ type Props = {
   comparisonLabel: string;
   performanceScores?: PerformanceScoreRow[];
   comparisonEvidence?: PerformanceComparisonEvidence[];
+  establishments?: { id: string; name: string; type?: string | null; reporting_mode?: ReportingMode | null; status?: string | null }[];
 };
 
 const categoryLabels: Record<Category, string> = { daytour: "Day Tour", overnight: "Accommodation" };
@@ -32,14 +34,20 @@ const classificationLabels: Record<PerformanceClassification, string> = {
 };
 const segmentColors = ["#527CB0", "#9580B9", "#29846C", "#D49B42"];
 
-export default function EstablishmentPerformanceDashboard({ periods, activePeriodKey, activePeriodLabel, comparisonLabel, performanceScores = [], comparisonEvidence = [] }: Props) {
+export default function EstablishmentPerformanceDashboard({ periods, activePeriodKey, activePeriodLabel, comparisonLabel, performanceScores = [], comparisonEvidence = [], establishments = [] }: Props) {
   const [category, setCategory] = useState<Category>("daytour");
   const [query, setQuery] = useState("");
   const [eligibilityFilter, setEligibilityFilter] = useState<"ALL" | "ELIGIBLE" | "WITHHELD">("ALL");
+  const [selectedScopeIds, setSelectedScopeIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { horizontalRef } = useDominantAxisTableScroll();
-  const categoryRows = (periods[activePeriodKey] || []).filter((row) => row.category === category);
-  const scoreRows = performanceScores.filter((row) => row.category === category);
+  const categoryEstablishments = establishments
+    .filter((establishment) => establishment.status === "active" && (getEstablishmentReportingMode(establishment) === (category === "daytour" ? "visitor" : "accommodation") || getEstablishmentReportingMode(establishment) === "both"))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const scopedIds = new Set(selectedScopeIds);
+  const scopeMatches = (id: string) => selectedScopeIds.length === 0 || scopedIds.has(id);
+  const categoryRows = (periods[activePeriodKey] || []).filter((row) => row.category === category && scopeMatches(row.id));
+  const scoreRows = performanceScores.filter((row) => row.category === category && scopeMatches(row.id));
   const scoreById = new Map(scoreRows.map((row) => [row.id, row]));
   const result = useMemo(() => classifyPerformance(categoryRows), [categoryRows]);
   const rows = result.rows
@@ -66,6 +74,24 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
         </div>
         <div className="inline-flex w-full rounded-lg border border-[#E2E8F0] bg-white p-1 sm:w-auto" role="tablist" aria-label="Performance service cohort">
           {(Object.keys(categoryLabels) as Category[]).map((item) => <button key={item} type="button" role="tab" aria-selected={category === item} onClick={() => setCategory(item)} className={`flex-1 rounded-md px-4 py-2 text-sm font-semibold sm:flex-none ${category === item ? "bg-[#183153] text-white" : "text-[#64748B] hover:text-[#183153]"}`}>{categoryLabels[item]}</button>)}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[#E2E8F0] bg-white p-3" aria-label="Performance dashboard filters">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#64748B]">Performance filters</p>
+            <p className="mt-1 text-xs text-[#64748B]">Scope options match the active {categoryLabels[category]} cohort.</p>
+          </div>
+          <details className="group relative w-full sm:w-72">
+            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#334155] [&::-webkit-details-marker]:hidden">
+              <span className="truncate">{selectedScopeIds.length === 0 ? `All ${categoryLabels[category].toLowerCase()} establishments` : `${selectedScopeIds.length} establishment${selectedScopeIds.length === 1 ? "" : "s"} selected`}</span><span aria-hidden="true" className="ml-2 text-[#64748B] transition group-open:rotate-180">▾</span>
+            </summary>
+            <div className="absolute right-0 z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-[#E2E8F0] bg-white p-2 shadow-xl">
+              <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm font-semibold text-[#183153] hover:bg-[#F8FAFC]"><input type="checkbox" checked={selectedScopeIds.length === 0} onChange={() => setSelectedScopeIds([])} /> All {categoryLabels[category].toLowerCase()} establishments</label>
+              {categoryEstablishments.map((establishment) => <label key={establishment.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-[#334155] hover:bg-[#F8FAFC]"><input type="checkbox" checked={selectedScopeIds.includes(establishment.id)} onChange={(event) => setSelectedScopeIds(event.target.checked ? [...selectedScopeIds, establishment.id] : selectedScopeIds.filter((id) => id !== establishment.id))} /> <span className="truncate">{establishment.name}</span></label>)}
+            </div>
+          </details>
         </div>
       </div>
 
