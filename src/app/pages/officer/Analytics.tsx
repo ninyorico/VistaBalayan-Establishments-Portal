@@ -1245,7 +1245,7 @@ export default function Analytics() {
     const visibleStandalone = selectedFindingId || related.length > 0 ? [] : standalone.slice(0, 2);
     const totalFindings = visibleRelated.length + visibleStandalone.length;
     return (
-      <div className="analytics-ai-panel mt-5 border-t border-slate-200 pt-5" aria-label="AI findings related to this chart">
+      <aside className="analytics-ai-panel analytics-neumorphic-section mt-5 border-t border-slate-200 pt-5" aria-label="AI findings related to this chart">
         <div className="analytics-ai-sticky-header mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-semibold text-slate-900">Related AI findings and recommendations</h4>
@@ -1274,7 +1274,7 @@ export default function Analytics() {
             </div>
           </>
         )}
-      </div>
+      </aside>
     );
   };
 
@@ -1325,6 +1325,7 @@ export default function Analytics() {
         </article>
       </section>
 
+      <div className="analytics-trends-layout">
       <div id="analytics-trends" className="analytics-viewport-section analytics-neumorphic-section rounded-[2rem] p-4 sm:p-5 lg:p-6">
         <div className="analytics-section-header flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -1422,8 +1423,9 @@ export default function Analytics() {
           <div className="text-center py-12 text-gray-500">No seasonal data available</div>
         )}
         </div>
-        {renderRelatedAiFindings(["dayTourVisitors", "overnightGuestCheckIns", "seasonality"])}
         </div>
+      </div>
+      {renderRelatedAiFindings(["dayTourVisitors", "overnightGuestCheckIns", "seasonality"])}
       </div>
 
       <div id="analytics-origins" className="analytics-viewport-section analytics-origins-section analytics-neumorphic-section overflow-hidden rounded-[2rem] p-4 sm:p-5 lg:p-6">
