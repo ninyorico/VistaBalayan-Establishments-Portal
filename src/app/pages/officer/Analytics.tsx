@@ -1297,6 +1297,12 @@ export default function Analytics() {
         </div>
       )}
 
+      <header className="analytics-page-hero">
+        <p>Tourism Intelligence</p>
+        <h1>Analytics Dashboard</h1>
+        <span>Data-driven tourism analytics and decision support for the selected reporting period. Rankings, charts, origins, and performance findings use the active filter.</span>
+      </header>
+
       <section className="analytics-overview-kpis" aria-label="Analytics overview">
         <article className="analytics-overview-kpi is-peak">
           <div className="analytics-overview-kpi-heading"><span>Peak Visitor Month</span><CalendarDays aria-hidden="true" /></div>
