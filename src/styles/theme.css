@@ -1860,6 +1860,49 @@ input {
   }
 }
 
+@media (min-width: 900px) and (min-height: 700px) and (max-height: 850px) {
+  .analytics-page #analytics-trends {
+    height: calc(100dvh - 8rem) !important;
+    max-height: none;
+  }
+
+  .analytics-page #analytics-trends .analytics-section-header {
+    padding-bottom: .4rem !important;
+  }
+
+  .analytics-page #analytics-trends .analytics-trends-grid {
+    margin-top: .5rem;
+  }
+
+  .analytics-page #analytics-trends .analytics-chart-column {
+    display: grid !important;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .analytics-page #analytics-trends .analytics-trend-filter-box {
+    padding-top: .45rem;
+    padding-bottom: .45rem;
+  }
+
+  .analytics-page #analytics-trends .analytics-pattern-heading {
+    margin-top: .45rem !important;
+  }
+
+  .analytics-page #analytics-trends .analytics-chart-frame {
+    height: auto;
+    min-height: 0 !important;
+    overflow: hidden;
+  }
+
+  .analytics-page #analytics-trends .analytics-chart-frame .recharts-responsive-container {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+}
+
 @media (max-width: 899px) {
   .analytics-page .analytics-ai-panel,
   .analytics-page .analytics-performance-section {
