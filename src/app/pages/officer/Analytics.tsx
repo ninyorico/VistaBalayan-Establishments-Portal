@@ -13,13 +13,12 @@ import {
   ReferenceDot,
   ResponsiveContainer,
 } from "recharts";
-import { RefreshCw, TrendingUp, TrendingDown, MapPin } from "lucide-react";
+import { Globe2, RefreshCw, TrendingUp } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import { getEstablishmentReportingMode, type ReportingMode } from "../../../lib/establishmentReportForms";
 import { formatResidencePlace } from "../../../lib/reporting";
 import { aggregateMonthlyMetrics, coverageConfidence } from "../../../lib/tourismMetrics.js";
 import DataState from "../../components/DataState";
-import { PageHero } from "../../components/vista/PolishedShell";
 import EstablishmentPerformanceDashboard, { type PerformanceInputWithMode } from "../../components/vista/EstablishmentPerformanceDashboard";
 import type { PerformanceComparisonEvidence } from "../../components/vista/PerformanceDecisionSupport";
 import { useDominantAxisTableScroll } from "../../../hooks/useDominantAxisTableScroll";
@@ -1202,10 +1201,10 @@ export default function Analytics() {
         <div className="analytics-ai-sticky-header mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-semibold text-slate-900">Related AI findings and recommendations</h4>
-            <p className="mt-1 text-xs text-slate-500">AI analysis for the selected finding, including evidence and recommended actions.</p>
+            {selectedFindingId && <p className="mt-1 text-xs text-slate-500">AI analysis for the selected finding, including evidence and recommended actions.</p>}
           </div>
           <div className="flex items-center gap-2">
-            {selectedFindingId && <button type="button" onClick={() => setSelectedFindingId(null)} className="text-xs font-semibold text-[#193364] underline underline-offset-2">Back to findings</button>}
+            {selectedFindingId && <button type="button" onClick={() => setSelectedFindingId(null)} className="rounded-full border border-[#BED9FB] px-3 py-2 text-xs font-semibold text-[#193364]">× Exit details</button>}
             <button type="button" onClick={refreshAiInsights} disabled={refreshingAi} className="inline-flex items-center gap-2 rounded-xl bg-[#193364] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0E5A72] disabled:cursor-not-allowed disabled:opacity-60">
               <RefreshCw className={`size-4 ${refreshingAi ? "animate-spin" : ""}`} aria-hidden="true" />
               {refreshingAi ? "Refreshing…" : "Refresh AI analysis"}
@@ -1216,7 +1215,6 @@ export default function Analytics() {
         {totalFindings === 0 && !aiRefreshError && <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">No evidence-matched finding is available for this chart yet. Refresh AI analysis to generate current metric-specific guidance.</p>}
         {totalFindings > 0 && (
           <>
-            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-800">{totalFindings} finding{totalFindings === 1 ? "" : "s"}</p>
             <div className="grid grid-cols-1 gap-3">
               {visibleRelated.map((anomaly) => {
                 const matchingInsight = recommendationAssignments.assignments.get(anomaly.id);
@@ -1254,61 +1252,22 @@ export default function Analytics() {
 
   return (
     <div className="analytics-page space-y-6">
-      <PageHero
-        eyebrow="Tourism intelligence"
-        title="Analytics Dashboard"
-        description={`Data-driven tourism analytics and decision support for the selected reporting period. Rankings, charts, origins, and performance findings use the active filter.`}
-        compact
-      >
-      </PageHero>
       {refreshing && (
-        <div className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800" role="status" aria-live="polite">
+        <div className="analytics-refresh-status flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800" role="status" aria-live="polite">
           <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Updating analytics for the selected scope…
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-6" data-analytics-kpi-row="mobile-one-row">
-        <div className="flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white p-2.5 shadow-sm sm:p-5 lg:min-h-[164px] lg:p-6">
-          <div className="mb-1.5 flex items-center justify-between gap-1 lg:mb-3">
-            <p className="text-[10px] font-medium leading-tight text-gray-600 sm:text-sm lg:text-base">Peak Visitor Month</p>
-            <TrendingUp className="h-3.5 w-3.5 shrink-0 text-green-600 sm:h-5 sm:w-5" />
-          </div>
-          <p className="truncate text-base font-bold leading-tight text-gray-900 sm:text-2xl lg:text-3xl">{data.peakSeason.month || "N/A"}</p>
-          <p className="mt-1 truncate text-[10px] leading-tight text-green-600 sm:text-sm lg:mt-2 lg:text-base">
-            {data.peakSeason.activity.toLocaleString()} day-tour visitors
-          </p>
-          <p className="mt-1 hidden truncate text-[10px] leading-tight text-gray-500 sm:block sm:text-xs lg:mt-2 lg:text-sm">
-            {data.peakSeason.visitors.toLocaleString()} day-tour visitors · {data.peakSeason.guestCheckIns.toLocaleString()} guest check-ins
-          </p>
-        </div>
-        <div className="flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white p-2.5 shadow-sm sm:p-5 lg:min-h-[164px] lg:p-6">
-          <div className="mb-1.5 flex items-center justify-between gap-1 lg:mb-3">
-            <p className="text-[10px] font-medium leading-tight text-gray-600 sm:text-sm lg:text-base">Top Origin</p>
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-purple-600 sm:h-5 sm:w-5" />
-          </div>
-          <p className="truncate text-base font-bold leading-tight text-gray-900 sm:text-2xl lg:text-3xl">{data.topOrigin.location || "N/A"}</p>
-          <p className="mt-1 truncate text-[10px] leading-tight text-purple-600 sm:text-sm lg:mt-2 lg:text-base">{data.topOrigin.percentage}% visitors</p>
-        </div>
-        <div className="flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white p-2.5 shadow-sm sm:p-5 lg:min-h-[164px] lg:p-6">
-          <div className="mb-1.5 flex items-center justify-between gap-1 lg:mb-3">
-            <p className="text-[10px] font-medium leading-tight text-gray-600 sm:text-sm lg:text-base">Latest Growth</p>
-            {data.growthRate === null ? null : data.growthRate >= 0 ? (
-              <TrendingUp className="h-3.5 w-3.5 shrink-0 text-green-600 sm:h-5 sm:w-5" />
-            ) : (
-              <TrendingDown className="h-3.5 w-3.5 shrink-0 text-red-600 sm:h-5 sm:w-5" />
-            )}
-          </div>
-          <p className="truncate text-base font-bold leading-tight text-gray-900 sm:text-2xl lg:text-3xl">{data.growthRate === null ? "N/A" : `${data.growthRate.toFixed(1)}%`}</p>
-          <p className="mt-1 truncate text-[10px] leading-tight text-orange-600 sm:text-sm lg:mt-2 lg:text-base">{data.growthRate === null ? "Not enough monthly data" : "Month over month"}</p>
-        </div>
-      </div>
-
-      <div id="analytics-trends" className="analytics-neumorphic-section rounded-[2rem] p-4 sm:p-5 lg:p-6">
-        <div className="border-b border-gray-200 pb-4">
-          <div>
+      <div id="analytics-trends" className="analytics-viewport-section analytics-neumorphic-section rounded-[2rem] p-4 sm:p-5 lg:p-6">
+        <div className="analytics-section-header flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="analytics-title-icon"><TrendingUp aria-hidden="true" /></span>
             <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Tourism Trends and Seasonal Patterns ({getAnalyticsYearRange(selectedYear).label})</h3>
-            <p className="mt-1 text-xs text-slate-600"><span className="font-semibold text-[#193364]">Selected: {selectedYear}</span> vs <span className="font-semibold text-[#B7791F]">Comparison: {comparisonYear}</span> · solid lines are selected-period values; dashed lines are comparison-period values.</p>
-            {anomalyMarkers.length > 0 && <p className="mt-1 text-xs font-medium text-red-700">Red markers identify periods with verified unusual declines. Review the related finding below for the evidence.</p>}
+          </div>
+          <div className="analytics-summary-strip" aria-label="Analytics summary">
+            <span><small>Peak month</small><strong>{data.peakSeason.month || "N/A"}</strong></span>
+            <span><small>Top origin</small><strong>{data.topOrigin.location || "N/A"}</strong></span>
+            <span><small>Latest growth</small><strong>{data.growthRate === null ? "N/A" : `${data.growthRate.toFixed(1)}%`}</strong></span>
           </div>
         </div>
         <div className="analytics-trends-grid mt-4">
@@ -1326,8 +1285,8 @@ export default function Analytics() {
           </div>
         </div>
         {chartData.length > 0 ? (
-          <div className="-mx-2 sm:mx-0">
-            <ResponsiveContainer width="100%" height={286}>
+          <div className="analytics-chart-frame -mx-2 sm:mx-0">
+            <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 8, right: 4, left: 4, bottom: 8 }}>
                 <defs>
                   <linearGradient id="analyticsVisitorFill" x1="0" y1="0" x2="0" y2="1">
@@ -1401,11 +1360,14 @@ export default function Analytics() {
         </div>
       </div>
 
-      <div id="analytics-origins" className="analytics-neumorphic-section overflow-hidden rounded-[2rem] p-4 sm:p-5 lg:p-6">
-        <div className="border-b border-gray-200 pb-4">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900">Visitor Origins & Actual Growth</h3>
-            <p className="mt-1 text-xs text-gray-500">Known-origin share excludes unknown origins; growth compares the selected period with its configured comparable period.</p>
+      <div id="analytics-origins" className="analytics-viewport-section analytics-origins-section analytics-neumorphic-section overflow-hidden rounded-[2rem] p-4 sm:p-5 lg:p-6">
+        <div className="border-b border-gray-200 pb-3">
+          <div className="flex items-start gap-3">
+            <span className="analytics-title-icon"><Globe2 aria-hidden="true" /></span>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">Visitor Origins & Actual Growth</h3>
+              <p className="mt-1 text-xs text-gray-500">Known-origin share excludes unknown origins; growth compares the selected period with its configured comparable period.</p>
+            </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-start gap-2">
             {panelFilter("Visitor origins filters", "origins")}
@@ -1429,12 +1391,12 @@ export default function Analytics() {
             </tr></thead>
             <tbody className="divide-y divide-gray-200">
               {visibleOriginRows.length > 0 ? visibleOriginRows.map((origin, index) => <tr key={`${origin.scope}-${origin.origin}`} className="hover:bg-gray-50">
-                <td className="px-2 py-2 text-xs font-semibold text-gray-500 sm:px-3 sm:py-2">{safeOriginPage * originPageSize + index + 1}</td>
+                <td className="px-2 py-2 text-xs font-semibold text-gray-500 sm:px-3 sm:py-2"><span className="analytics-origin-rank">{safeOriginPage * originPageSize + index + 1}</span></td>
                 <td className="px-2 py-2 text-xs font-medium text-gray-900 sm:px-3 sm:py-2">{origin.origin}</td>
                 <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.scope}</td>
                 <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.currentVisitors.toLocaleString()}</td>
                 <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.previousVisitors.toLocaleString()}</td>
-                <td className={`px-2 py-2 text-xs font-medium sm:px-3 sm:py-2 ${origin.absoluteChange >= 0 ? "text-green-600" : "text-red-600"}`}>{origin.absoluteChange >= 0 ? "+" : ""}{origin.absoluteChange.toLocaleString()}</td>
+                <td className="px-2 py-2 text-xs font-medium sm:px-3 sm:py-2"><span className={`analytics-origin-change ${origin.absoluteChange >= 0 ? "is-positive" : "is-negative"}`}>{origin.absoluteChange >= 0 ? "+" : ""}{origin.absoluteChange.toLocaleString()}</span></td>
                 <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.marketShare.toFixed(1)}%</td>
                 <td className="px-2 py-2 sm:px-3 sm:py-2"><div className="h-2 min-w-12 overflow-hidden rounded-full bg-[#D5DCE5]" aria-label={`${origin.marketShare.toFixed(1)} percent distribution`}><span className="block h-full rounded-full bg-[#29846C]" style={{ width: `${Math.min(100, Math.max(0, origin.marketShare))}%` }} /></div></td>
               </tr>) : <tr><td colSpan={8} className="px-6 py-8 text-center text-gray-500">No visitor-origin data matches the selected filter.</td></tr>}
@@ -1451,7 +1413,7 @@ export default function Analytics() {
         </div>}
       </div>
 
-      <div id="analytics-performance">
+      <div id="analytics-performance" className="analytics-viewport-section">
         <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate}`} comparisonLabel={data.comparisonLabel} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} establishments={availableEstablishments} />
       </div>
 
