@@ -1198,11 +1198,11 @@ export default function Analytics() {
     const visibleStandalone = selectedFindingId ? [] : standalone;
     const totalFindings = visibleRelated.length + visibleStandalone.length;
     return (
-      <div className="mt-5 border-t border-slate-200 pt-5" aria-label="AI findings related to this chart">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="analytics-ai-panel mt-5 border-t border-slate-200 pt-5" aria-label="AI findings related to this chart">
+        <div className="analytics-ai-sticky-header mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-semibold text-slate-900">Related AI findings and recommendations</h4>
-            <p className="mt-1 text-xs text-slate-500">All valid evidence-matched findings for the active chart and reporting filter are shown.</p>
+            <p className="mt-1 text-xs text-slate-500">AI analysis for the selected finding, including evidence and recommended actions.</p>
           </div>
           <div className="flex items-center gap-2">
             {selectedFindingId && <button type="button" onClick={() => setSelectedFindingId(null)} className="text-xs font-semibold text-[#193364] underline underline-offset-2">Back to findings</button>}
