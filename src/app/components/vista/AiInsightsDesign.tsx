@@ -321,9 +321,7 @@ export function AiAnomalyCard(anomaly: AiAnomalyCardProps) {
                   </li>
                 ))}
               </ol>
-              {decisionSupport?.decision_implication && <p className="rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-sm leading-6 text-blue-900"><span className="font-semibold">Decision implication:</span> {decisionSupport.decision_implication}</p>}
               {decisionSupport?.expected_outcome && <p className="text-sm leading-6 text-slate-600"><span className="font-semibold text-slate-800">Expected outcome:</span> {decisionSupport.expected_outcome}</p>}
-              {decisionSupport?.data_limitations?.length ? <p className="text-xs leading-5 text-slate-500"><span className="font-semibold text-slate-700">Limitations:</span> {decisionSupport.data_limitations.join("; ")}</p> : null}
             </div>
           ) : anomaly.aiRecommendation ? (
             <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3 text-justify leading-6 hyphens-auto" data-ai-action-note="editorial-shadcn">
@@ -335,11 +333,7 @@ export function AiAnomalyCard(anomaly: AiAnomalyCardProps) {
               No evidence-supported recommendation is available for this finding.
             </div>
           ) : null}
-          {anomaly.evidenceHref && (
-            <a href={anomaly.evidenceHref} className="inline-flex text-sm font-semibold text-[#0E5A72] underline decoration-[#0E5A72]/35 underline-offset-4 hover:text-[#193364]">
-              View related {anomaly.evidenceLabel || "Analytics evidence"}
-            </a>
-          )}
+
         </div>
       </div>
     </article>
@@ -393,8 +387,7 @@ export function AiRecommendationCard(insight: AiRecommendationCardProps) {
                 {item.success_indicators?.length ? <p className="mt-2 text-xs leading-5 text-slate-600"><span className="font-semibold text-slate-700">Success indicators:</span> {item.success_indicators.join("; ")}</p> : null}
               </li>)}
             </ol>
-            {decisionSupport?.decision_implication && <p className="rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-sm leading-6 text-blue-900"><span className="font-semibold">Decision implication:</span> {decisionSupport.decision_implication}</p>}
-            {decisionSupport?.data_limitations?.length ? <p className="text-xs leading-5 text-slate-500"><span className="font-semibold text-slate-700">Limitations:</span> {decisionSupport.data_limitations.join("; ")}</p> : null}
+
           </div>
         )}
         {!actionPlan.length && action && (
@@ -403,11 +396,7 @@ export function AiRecommendationCard(insight: AiRecommendationCardProps) {
             <AiFormattedText text={action} tone="action" />
           </div>
         )}
-        {insight.evidenceHref && (
-          <a href={insight.evidenceHref} className="mt-3 inline-flex text-sm font-semibold text-[#0E5A72] underline decoration-[#0E5A72]/35 underline-offset-4 hover:text-[#193364]">
-            View related {insight.evidenceLabel || "Analytics evidence"}
-          </a>
-        )}
+
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <span className="min-w-0 truncate text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">
             {cleanAiText(insight.category)}
