@@ -108,6 +108,44 @@ type AnalyticsDemoAccommodationReport = {
   is_simulated: boolean;
 };
 
+type ChartCalloutProps = {
+  viewBox?: { cx?: number; cy?: number };
+  title: "Peak" | "Drop";
+  detail: string;
+  color: string;
+  align?: "center" | "end";
+};
+
+function ChartCallout({ viewBox, title, detail, color, align = "center" }: ChartCalloutProps) {
+  const cx = Number(viewBox?.cx);
+  const cy = Number(viewBox?.cy);
+  if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
+  const width = 112;
+  const height = 48;
+  const x = align === "end" ? cx - width - 10 : cx - width / 2;
+  const y = cy - height - 22;
+  const connectorX = align === "end" ? x + width - 20 : x + width / 2;
+
+  return (
+    <g className="analytics-chart-callout" pointerEvents="none">
+      <line x1={cx} y1={cy - 7} x2={connectorX} y2={y + height} stroke={color} strokeWidth={2} />
+      <rect x={x} y={y} width={width} height={height} rx={9} fill="#F8FAFC" stroke={color} strokeWidth={2} />
+      <rect x={x} y={y} width={width} height={25} rx={8} fill={color} />
+      <path d={`M ${x} ${y + 17} H ${x + width} V ${y + 25} H ${x} Z`} fill={color} />
+      <text x={x + width / 2} y={y + 17} fill="#FFFFFF" fontSize={12} fontWeight={800} textAnchor="middle">{title}</text>
+      <text x={x + width / 2} y={y + 41} fill="#193364" fontSize={11} fontWeight={800} textAnchor="middle">{detail}</text>
+    </g>
+  );
+}
+
+const compactChartMonth = (value: string) => {
+  const match = value.match(/^(\d{4})-(\d{2})$/);
+  if (match) {
+    return new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(new Date(`${value}-01T00:00:00Z`));
+  }
+  return value.split(" ")[0].slice(0, 3);
+};
+
 type VisitorReport = {
   establishment_id: string;
   report_date: string;
@@ -910,7 +948,7 @@ export default function Analytics() {
     const setIds = section === "origins" ? setOriginEstablishmentIds : setSelectedEstablishmentIds;
     const scopeLabel = ids.length === 0 ? "All establishments" : `${ids.length} establishment${ids.length === 1 ? "" : "s"} selected`;
     return (
-      <div className="flex w-full min-w-0 flex-col items-stretch gap-1 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-2">
+      <div className="analytics-panel-filter flex w-full min-w-0 flex-col items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-2">
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Scope</p>
         <details className="group relative w-full sm:w-64">
           <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-700 shadow-sm [&::-webkit-details-marker]:hidden">
@@ -926,7 +964,7 @@ export default function Analytics() {
           {analyticsYears.map((year) => <option key={year} value={year}>{year}</option>)}
         </select>
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">{label}</p>
-        <ReportPeriodFilter value={analyticsPeriod} availableYears={analyticsYears.map(Number)} onChange={setAnalyticsPeriod} className="w-full sm:w-auto" />
+        <ReportPeriodFilter value={analyticsPeriod} availableYears={analyticsYears.map(Number)} onChange={setAnalyticsPeriod} className="analytics-period-filter w-full sm:w-auto" />
       </div>
     );
   };
@@ -1305,7 +1343,7 @@ export default function Analytics() {
         {chartData.length > 0 ? (
           <div className="analytics-chart-frame -mx-2 sm:mx-0">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 8, right: 4, left: 4, bottom: 8 }}>
+              <AreaChart data={chartData} margin={{ top: 72, right: 12, left: 4, bottom: 8 }}>
                 <defs>
                   <linearGradient id="analyticsVisitorFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#193364" stopOpacity={0.34} />
@@ -1338,7 +1376,7 @@ export default function Analytics() {
                 name={`Visitors (${comparisonYear})`}
               />
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "dayTourVisitors").map((item) => (
-                <ReferenceDot key={`day-tour-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B42318" stroke="#fff" strokeWidth={2} isFront label={{ value: `Drop ${String(item.month)}: ${Number(item.value).toLocaleString()} visitors`, position: "top", offset: 14, fill: "#B42318", fontSize: 10, fontWeight: 700 }} />
+                <ReferenceDot key={`day-tour-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#EF0019" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" detail={`${compactChartMonth(String(item.month))}: ${Number(item.value).toLocaleString()}`} color="#EF0019" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
               ))}
               <Area
                 type="monotone"
@@ -1361,10 +1399,10 @@ export default function Analytics() {
                 name={`Guest check-ins (${comparisonYear})`}
               />
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "overnightGuestCheckIns").map((item) => (
-                <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B42318" stroke="#fff" strokeWidth={2} isFront label={{ value: `Drop ${String(item.month)}: ${Number(item.value).toLocaleString()} check-ins`, position: "top", offset: 14, fill: "#B42318", fontSize: 10, fontWeight: 700 }} />
+                <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#EF0019" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" detail={`${compactChartMonth(String(item.month))}: ${Number(item.value).toLocaleString()}`} color="#EF0019" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
               ))}
               {seasonalPeak && (analysisPattern === "all" || analysisPattern === "seasonal-peak") && <>
-                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors} r={7} fill="#193364" stroke="#fff" strokeWidth={2} isFront label={{ value: `Peak ${seasonalPeak.month}: ${seasonalPeak.visitors.toLocaleString()} visitors`, position: "bottom", offset: 12, fill: "#193364", fontSize: 10, fontWeight: 700 }} />
+                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors} r={7} fill="#0863E9" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Peak" detail={`${compactChartMonth(seasonalPeak.month)}: ${seasonalPeak.visitors.toLocaleString()}`} color="#0863E9" />} />
                 <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.guestCheckIns} r={7} fill="#D69A3A" stroke="#fff" strokeWidth={2} isFront />
               </>}
             </AreaChart>
