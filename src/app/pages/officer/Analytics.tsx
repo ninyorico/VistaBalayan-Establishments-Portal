@@ -1242,7 +1242,7 @@ export default function Analytics() {
   const filteredOriginRows = data.visitorOrigins.filter((row) => originScopeFilter === "ALL" || row.scope === originScopeFilter);
 
   return (
-    <div className="space-y-6">
+    <div className="analytics-page space-y-6">
       <PageHero
         eyebrow="Tourism intelligence"
         title="Analytics Dashboard"
@@ -1292,7 +1292,7 @@ export default function Analytics() {
         </div>
       </div>
 
-      <div id="analytics-trends" className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+      <div id="analytics-trends" className="analytics-neumorphic-section rounded-[2rem] p-4 sm:p-5 lg:p-6">
         <div className="flex flex-col gap-3 border-b border-gray-200 pb-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Tourism Trends and Seasonal Patterns ({getAnalyticsYearRange(selectedYear).label})</h3>
@@ -1301,7 +1301,9 @@ export default function Analytics() {
           </div>
           {panelFilter("Filter this chart")}
         </div>
-        <div className="mt-3 rounded-2xl bg-slate-50 p-3" aria-label="Tourism pattern chart filter">
+        <div className="analytics-trends-grid mt-4">
+        <div className="analytics-chart-column min-w-0">
+        <div className="analytics-inset rounded-2xl p-3" aria-label="Tourism pattern chart filter">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Show pattern on this chart</p>
             <button type="button" onClick={() => setAnalysisPattern("all")} className="text-xs font-semibold text-[#193364] underline underline-offset-2">Reset chart filter</button>
@@ -1381,10 +1383,12 @@ export default function Analytics() {
         ) : (
           <div className="text-center py-12 text-gray-500">No seasonal data available</div>
         )}
+        </div>
+        </div>
         {renderRelatedAiFindings(["dayTourVisitors", "overnightGuestCheckIns", "seasonality"])}
-      </div>
+        </div>
 
-      <div id="analytics-origins" className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+      <div id="analytics-origins" className="analytics-neumorphic-section overflow-hidden rounded-[2rem] p-4 sm:p-5 lg:p-6">
         <div className="flex flex-col gap-3 border-b border-gray-200 p-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h3 className="text-lg font-semibold text-gray-900">Visitor Origins & Actual Growth</h3>
@@ -1397,7 +1401,13 @@ export default function Analytics() {
             </select>
           </div>
         </div>
-        <div ref={originsTableRef} className="max-h-[24rem] overflow-auto overscroll-contain touch-none [-webkit-overflow-scrolling:touch]" aria-label="Visitor origins table">
+        <div className="analytics-origin-kpis mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="analytics-mini-card"><p>Total visitors (current)</p><strong>{data.originSummary.currentTotalVisitors.toLocaleString()}</strong><span>Selected period</span></div>
+          <div className="analytics-mini-card"><p>Total change</p><strong className={data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "text-emerald-700" : "text-red-700"}>{data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "+" : ""}{(data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors).toLocaleString()}</strong><span>Compared with {data.comparisonLabel}</span></div>
+          <div className="analytics-mini-card"><p>Top origin</p><strong>{filteredOriginRows[0]?.origin || "N/A"}</strong><span>{filteredOriginRows[0] ? `${filteredOriginRows[0].marketShare.toFixed(1)}% share` : "No origin data"}</span></div>
+          <div className="analytics-mini-card"><p>International share</p><strong>{data.originSummary.currentKnownVisitors > 0 ? `${((filteredOriginRows.filter((row) => row.scope === "International").reduce((sum, row) => sum + row.currentVisitors, 0) / data.originSummary.currentKnownVisitors) * 100).toFixed(1)}%` : "N/A"}</strong><span>Known-origin visitors</span></div>
+        </div>
+        <div ref={originsTableRef} className="analytics-table-shell mt-4 max-h-[24rem] overflow-auto overscroll-contain touch-pan-x [-webkit-overflow-scrolling:touch]" aria-label="Visitor origins table">
           <table className="w-full min-w-[52rem] table-fixed">
             <colgroup><col className="w-[24%]" /><col className="w-[16%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[15%]" /></colgroup>
             <thead className="sticky top-0 z-10 bg-gray-50 border-b border-gray-200"><tr>
