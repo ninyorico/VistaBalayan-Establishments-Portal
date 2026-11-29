@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BarChart3, ClipboardCheck, Search, Star, TrendingUp, Trophy, Users, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, Search, Star, TrendingUp, Trophy, Users, type LucideIcon } from "lucide-react";
 import type { PerformanceClassification } from "../../../lib/performanceClassification";
 import { classifyPerformance } from "../../../lib/performanceClassification";
 import type { PerformanceScoreRow } from "../../../lib/establishmentPerformanceScores";
@@ -32,8 +32,6 @@ const categoryLabels: Record<Category, string> = { daytour: "Day Tour", overnigh
 const classificationLabels: Record<PerformanceClassification, string> = {
   HIGH: "High Volume", MODERATE: "Moderate Volume", LOW: "Low Volume", INSUFFICIENT_DATA: "Insufficient Data",
 };
-const segmentColors = ["#527CB0", "#9580B9", "#29846C", "#D49B42"];
-
 export default function EstablishmentPerformanceDashboard({ periods, activePeriodKey, activePeriodLabel, comparisonLabel, performanceScores = [], comparisonEvidence = [], establishments = [] }: Props) {
   const [category, setCategory] = useState<Category>("daytour");
   const [query, setQuery] = useState("");
@@ -63,7 +61,6 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
   const eligibleRows = rankedRows.filter((row) => row.score?.eligible && row.score?.score !== null);
   const averageScore = eligibleRows.length ? eligibleRows.reduce((sum, row) => sum + (row.score?.score || 0), 0) / eligibleRows.length : null;
   const averageRating = eligibleRows.length ? eligibleRows.reduce((sum, row) => sum + (row.score?.averageRating || 0), 0) / eligibleRows.length : null;
-  const chartRows = eligibleRows.slice(0, 5);
   const withheldCount = scoreRows.filter((row) => !row.eligible).length;
 
   return (
@@ -117,7 +114,6 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
       </div>
 
       {eligibleRows.length > 0 && <div className="analytics-performance-lower">
-        <div className="analytics-composition-card"><div className="analytics-card-title"><BarChart3 aria-hidden="true" /><div><h4>Weighted score composition</h4><p>Fixed 0-100 scale. Visitors (30), Growth (20), Rating (35), Reporting (15).</p></div></div><div className="analytics-composition-list">{chartRows.map((row) => { const score = row.score!; const parts = [score.volumeScore! * .3, score.growthScore! * .2, score.satisfactionScore! * .35, score.completenessScore! * .15]; return <div key={`bar-${row.id}`}><div className="analytics-composition-label"><span>{row.name}</span><strong>{score.score!.toFixed(2)}</strong></div><div className="analytics-score-bar">{parts.map((part, index) => <span key={index} style={{ width: `${part}%`, backgroundColor: segmentColors[index] }} title={`${part.toFixed(2)} weighted points`} />)}</div></div>; })}</div><div className="analytics-composition-legend">{["Visitors (30)", "Growth (20)", "Rating (35)", "Reporting (15)"].map((label, index) => <span key={label}><i style={{ backgroundColor: segmentColors[index] }} />{label}</span>)}</div></div>
         <PerformanceDecisionSupport scores={performanceScores} comparisonEvidence={comparisonEvidence} periodLabel={activePeriodLabel} comparisonLabel={comparisonLabel} category={category} />
       </div>}
       {eligibleRows.length === 0 && <div className="analytics-empty-score"><strong>No eligible composite score is available for this cohort and period.</strong><p>Scores are withheld when volume, comparable growth, eligible ratings, or reporting completeness is missing or unreliable. Individual indicators remain visible in the table.</p></div>}

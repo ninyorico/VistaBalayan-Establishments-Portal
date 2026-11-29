@@ -1830,13 +1830,23 @@ input {
   }
 
   .analytics-page .analytics-performance-lower {
+    grid-template-columns: minmax(0, 1fr) !important;
     gap: .55rem;
     margin-top: .45rem;
   }
 
-  .analytics-page .analytics-composition-card,
   .analytics-page .analytics-decision-support {
     padding: .55rem !important;
+  }
+
+  .analytics-page .analytics-decision-stack {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .analytics-page .analytics-decision-block {
+    min-width: 0;
+    height: 100%;
   }
 }
 
