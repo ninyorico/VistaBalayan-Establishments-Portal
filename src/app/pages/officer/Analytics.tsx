@@ -109,7 +109,7 @@ type AnalyticsDemoAccommodationReport = {
 };
 
 type ChartCalloutProps = {
-  viewBox?: { cx?: number; cy?: number };
+  viewBox?: { x?: number; y?: number; cx?: number; cy?: number };
   title: "Peak" | "Drop";
   detail: string;
   color: string;
@@ -117,8 +117,8 @@ type ChartCalloutProps = {
 };
 
 function ChartCallout({ viewBox, title, detail, color, align = "center" }: ChartCalloutProps) {
-  const cx = Number(viewBox?.cx);
-  const cy = Number(viewBox?.cy);
+  const cx = Number(viewBox?.cx ?? viewBox?.x);
+  const cy = Number(viewBox?.cy ?? viewBox?.y);
   if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
   const width = 112;
   const height = 48;
@@ -1333,8 +1333,6 @@ export default function Analytics() {
             <span className="analytics-title-icon"><TrendingUp aria-hidden="true" /></span>
             <div>
               <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Tourism Trends and Seasonal Patterns ({getAnalyticsYearRange(selectedYear).label})</h3>
-              <p className="analytics-chart-context mt-1 text-xs text-slate-600"><span className="font-semibold text-[#193364]">Selected: {selectedYear}</span> vs <span className="font-semibold text-[#B7791F]">Comparison: {comparisonYear}</span> · solid lines are selected-period values; dashed lines are comparison-period values.</p>
-              {anomalyMarkers.length > 0 && <p className="analytics-chart-alert mt-1 text-xs font-medium text-red-700">Red markers identify periods with verified unusual declines. Review the related finding for the evidence.</p>}
             </div>
           </div>
         </div>
