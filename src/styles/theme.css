@@ -265,6 +265,84 @@
     .analytics-page .analytics-origin-kpis { gap: .65rem; }
   }
 
+  .analytics-page .analytics-neumorphic-section {
+    padding: 1rem 1.25rem !important;
+  }
+
+  .analytics-page .analytics-trends-grid {
+    grid-template-columns: minmax(0, 1.65fr) minmax(19rem, .9fr);
+    gap: 1rem;
+  }
+
+  .analytics-page .analytics-performance-lower {
+    grid-template-columns: minmax(0, 1.18fr) minmax(20rem, .82fr);
+    gap: 1rem;
+  }
+
+  .analytics-page .analytics-trends-grid > .analytics-chart-column {
+    min-height: 0;
+  }
+
+  .analytics-page .analytics-trends-grid [aria-label="AI findings related to this chart"] {
+    max-height: 31rem;
+    overflow-y: auto;
+  }
+
+  .analytics-page .analytics-weight-row {
+    margin-top: -.25rem;
+  }
+
+  .analytics-page .analytics-weight-card {
+    min-height: 3rem;
+  }
+
+  .analytics-page .analytics-decision-support {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .analytics-page .analytics-origin-kpis {
+    gap: .75rem;
+  }
+
+  .analytics-page .analytics-origin-kpis .analytics-mini-card {
+    padding: .8rem .9rem;
+  }
+
+  @media (min-width: 1280px) {
+    .analytics-page .analytics-neumorphic-section {
+      padding: 1.1rem 1.35rem !important;
+    }
+  }
+
+  @media (max-width: 1279px) {
+    .analytics-page .analytics-trends-grid {
+      grid-template-columns: minmax(0, 1.35fr) minmax(17rem, .9fr);
+    }
+    .analytics-page .analytics-performance-lower {
+      grid-template-columns: minmax(0, 1.1fr) minmax(18rem, .9fr);
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .analytics-page .analytics-trends-grid,
+    .analytics-page .analytics-performance-lower {
+      grid-template-columns: 1fr;
+    }
+    .analytics-page .analytics-trends-grid [aria-label="AI findings related to this chart"] {
+      max-height: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .analytics-page .analytics-neumorphic-section {
+      padding: .85rem !important;
+    }
+    .analytics-page .analytics-origin-kpis .analytics-mini-card {
+      padding: .7rem;
+    }
+  }
+
   .tourism-shell {
     background: #E0E5EC;
   }

@@ -101,12 +101,12 @@ export default function PerformanceDecisionSupport({ scores, comparisonEvidence,
     }
   };
 
-  return <section className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-sky-50 p-4 shadow-sm" aria-labelledby="performance-ai-title">
+  return <section className="analytics-decision-support rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-sky-50 p-4 shadow-sm" aria-labelledby="performance-ai-title">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div><div className="flex items-center gap-2 text-violet-800"><Sparkles className="h-4 w-4" /><p className="text-xs font-semibold uppercase tracking-[0.16em]">AI-assisted, evidence-bound</p></div><h4 id="performance-ai-title" className="mt-1 text-lg font-semibold text-[#183153]">Decision support for {labels[category]}</h4><p className="mt-1 text-xs text-[#64748B]">{periodLabel} compared with {comparisonLabel}. This panel explains measurable drivers; it does not infer customer service or causation.</p></div>
       <button type="button" onClick={generate} disabled={loading} className="rounded-md bg-violet-700 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-violet-800 disabled:cursor-wait disabled:opacity-60">{loading ? 'Generating…' : 'Generate AI insight'}</button>
     </div>
-    <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(15rem,0.8fr)]">
+    <div className="mt-4 grid grid-cols-1 gap-4">
       <div className="rounded-lg border border-violet-100 bg-white/80 p-4"><p className="text-sm font-semibold text-[#183153]">{displayed.headline}</p><p className="mt-2 text-sm leading-6 text-[#334155]">{displayed.summary}</p>{displayed.drivers.length > 0 && <><p className="mt-4 text-xs font-semibold uppercase tracking-wide text-violet-800">Evidence drivers</p><ul className="mt-2 space-y-1 text-sm text-[#475569]">{displayed.drivers.map((item) => <li key={item}>• {item}</li>)}</ul></>}</div>
       <div className="space-y-3"><div className="rounded-lg border border-violet-100 bg-white/80 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-violet-800">Recommended action</p><ul className="mt-2 space-y-2 text-sm text-[#475569]">{displayed.recommendations.map((item) => <li key={item}>• {item}</li>)}</ul></div><div className="rounded-lg border border-amber-200 bg-amber-50 p-4"><div className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" /><div><p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Evidence limitations</p><ul className="mt-2 space-y-1 text-xs leading-5 text-amber-900">{displayed.limitations.map((item) => <li key={item}>• {item}</li>)}</ul></div></div></div></div>
     </div>

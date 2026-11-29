@@ -59,6 +59,8 @@ interface AiAnomalyCardProps {
   evidenceHref?: string;
   evidenceLabel?: string;
   className?: string;
+  onSelect?: () => void;
+  selected?: boolean;
 }
 
 interface AiRecommendationCardProps {
@@ -266,7 +268,7 @@ export function AiAnomalyCard(anomaly: AiAnomalyCardProps) {
   const actionPlan = decisionSupport?.recommended_actions?.filter((action) => action.action_description) || [];
 
   return (
-    <article className={cn("group relative h-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 shadow-[0_14px_40px_rgba(15,23,42,0.05)] transition-all duration-500 hover:-translate-y-0.5 hover:shadow-[0_18px_55px_rgba(15,23,42,0.08)]", anomaly.className)} data-ai-card-layout="shadcn-anomaly-editorial">
+    <article className={cn("group relative h-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 shadow-[0_14px_40px_rgba(15,23,42,0.05)] transition-all duration-500 hover:-translate-y-0.5 hover:shadow-[0_18px_55px_rgba(15,23,42,0.08)]", anomaly.onSelect && "cursor-pointer", anomaly.selected && "ring-2 ring-[#193364]", anomaly.className)} data-ai-card-layout="shadcn-anomaly-editorial" onClick={anomaly.onSelect} onKeyDown={(event) => { if (anomaly.onSelect && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); anomaly.onSelect(); } }} role={anomaly.onSelect ? "button" : undefined} tabIndex={anomaly.onSelect ? 0 : undefined}>
       <div className="p-4 sm:p-5">
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">

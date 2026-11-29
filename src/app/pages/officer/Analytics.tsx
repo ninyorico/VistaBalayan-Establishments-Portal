@@ -299,6 +299,7 @@ export default function Analytics() {
   const [availableYears, setAvailableYears] = useState<number[]>([currentDate.getFullYear() - 2, currentDate.getFullYear() - 1, currentDate.getFullYear()]);
   const [analysisPattern, setAnalysisPattern] = useState<AnalyticsPattern>("all");
   const [originScopeFilter, setOriginScopeFilter] = useState<OriginScope | "ALL">("ALL");
+  const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
 
 
   useEffect(() => {
@@ -1192,7 +1193,9 @@ export default function Analytics() {
       : metrics.includes("establishmentPerformance")
         ? "#analytics-performance"
         : "#analytics-trends";
-    const totalFindings = related.length + standalone.length;
+    const visibleRelated = selectedFindingId ? related.filter((anomaly) => anomaly.id === selectedFindingId) : related;
+    const visibleStandalone = selectedFindingId ? [] : standalone;
+    const totalFindings = visibleRelated.length + visibleStandalone.length;
     return (
       <div className="mt-5 border-t border-slate-200 pt-5" aria-label="AI findings related to this chart">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -1200,10 +1203,13 @@ export default function Analytics() {
             <h4 className="text-sm font-semibold text-slate-900">Related AI findings and recommendations</h4>
             <p className="mt-1 text-xs text-slate-500">All valid evidence-matched findings for the active chart and reporting filter are shown.</p>
           </div>
-          <button type="button" onClick={refreshAiInsights} disabled={refreshingAi} className="inline-flex items-center gap-2 rounded-xl bg-[#193364] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0E5A72] disabled:cursor-not-allowed disabled:opacity-60">
-            <RefreshCw className={`size-4 ${refreshingAi ? "animate-spin" : ""}`} aria-hidden="true" />
-            {refreshingAi ? "Refreshing…" : "Refresh AI analysis"}
-          </button>
+          <div className="flex items-center gap-2">
+            {selectedFindingId && <button type="button" onClick={() => setSelectedFindingId(null)} className="text-xs font-semibold text-[#193364] underline underline-offset-2">Back to findings</button>}
+            <button type="button" onClick={refreshAiInsights} disabled={refreshingAi} className="inline-flex items-center gap-2 rounded-xl bg-[#193364] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0E5A72] disabled:cursor-not-allowed disabled:opacity-60">
+              <RefreshCw className={`size-4 ${refreshingAi ? "animate-spin" : ""}`} aria-hidden="true" />
+              {refreshingAi ? "Refreshing…" : "Refresh AI analysis"}
+            </button>
+          </div>
         </div>
         {aiRefreshError && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{aiRefreshError}</p>}
         {totalFindings === 0 && !aiRefreshError && <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">No evidence-matched finding is available for this chart yet. Refresh AI analysis to generate current metric-specific guidance.</p>}
@@ -1211,13 +1217,13 @@ export default function Analytics() {
           <>
             <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-800">{totalFindings} finding{totalFindings === 1 ? "" : "s"}</p>
             <div className={`grid grid-cols-1 gap-4 ${totalFindings > 1 ? "xl:grid-cols-2" : ""}`}>
-              {related.map((anomaly) => {
+              {visibleRelated.map((anomaly) => {
                 const matchingInsight = recommendationAssignments.assignments.get(anomaly.id);
                 const fallback = evidenceAwareFallbackDecisionSupport(anomaly);
                 const trustedCachedInsight = matchingInsight && isEvidenceBoundRecommendation(matchingInsight.recommended_action, String(anomaly.input_snapshot?.metric || "") as any) ? matchingInsight : null;
-                return <AiAnomalyCard key={anomaly.id} {...anomaly} aiRecommendation={fallback?.recommended_actions?.[0]?.action_description || trustedCachedInsight?.recommended_action || null} decisionSupport={fallback || (trustedCachedInsight?.input_snapshot?.decision_support as AiDecisionSupport | undefined)} showRecommendationUnavailable={!fallback && !trustedCachedInsight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />;
+                return <AiAnomalyCard key={anomaly.id} {...anomaly} onSelect={() => setSelectedFindingId(anomaly.id)} selected={selectedFindingId === anomaly.id} aiRecommendation={fallback?.recommended_actions?.[0]?.action_description || trustedCachedInsight?.recommended_action || null} decisionSupport={fallback || (trustedCachedInsight?.input_snapshot?.decision_support as AiDecisionSupport | undefined)} showRecommendationUnavailable={!fallback && !trustedCachedInsight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />;
               })}
-              {standalone.map((insight) => <AiRecommendationCard key={insight.id} {...insight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />)}
+              {visibleStandalone.map((insight) => <AiRecommendationCard key={insight.id} {...insight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />)}
             </div>
           </>
         )}
@@ -1293,13 +1299,15 @@ export default function Analytics() {
       </div>
 
       <div id="analytics-trends" className="analytics-neumorphic-section rounded-[2rem] p-4 sm:p-5 lg:p-6">
-        <div className="flex flex-col gap-3 border-b border-gray-200 pb-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="border-b border-gray-200 pb-4">
           <div>
             <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Tourism Trends and Seasonal Patterns ({getAnalyticsYearRange(selectedYear).label})</h3>
             <p className="mt-1 text-xs text-slate-600"><span className="font-semibold text-[#193364]">Selected: {selectedYear}</span> vs <span className="font-semibold text-[#B7791F]">Comparison: {comparisonYear}</span> · solid lines are selected-period values; dashed lines are comparison-period values.</p>
             {anomalyMarkers.length > 0 && <p className="mt-1 text-xs font-medium text-red-700">Red markers identify periods with verified unusual declines. Review the related finding below for the evidence.</p>}
           </div>
-          {panelFilter("Filter this chart")}
+          <div className="mt-3 flex flex-wrap items-center justify-start gap-2">
+            {panelFilter("Filter this chart")}
+          </div>
         </div>
         <div className="analytics-trends-grid mt-4">
         <div className="analytics-chart-column min-w-0">
@@ -1383,22 +1391,27 @@ export default function Analytics() {
         ) : (
           <div className="text-center py-12 text-gray-500">No seasonal data available</div>
         )}
+        <div className="analytics-chart-callouts mt-2 flex flex-wrap gap-2" aria-label="Chart evidence callouts">
+          {seasonalPeak && <span className="rounded-lg border border-[#B7C5D7] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#193364]">Peak · {seasonalPeak.month} · {seasonalPeak.visitors.toLocaleString()} visitors</span>}
+          {anomalyMarkers.filter((item) => item.metric === "dayTourVisitors" || item.metric === "overnightGuestCheckIns").map((item) => <span key={`callout-${item.anomaly.id}`} className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-800">Drop · {item.month} · {item.value.toLocaleString()} {item.metric === "overnightGuestCheckIns" ? "check-ins" : "visitors"}</span>)}
         </div>
         </div>
         {renderRelatedAiFindings(["dayTourVisitors", "overnightGuestCheckIns", "seasonality"])}
         </div>
+      </div>
 
       <div id="analytics-origins" className="analytics-neumorphic-section overflow-hidden rounded-[2rem] p-4 sm:p-5 lg:p-6">
-        <div className="flex flex-col gap-3 border-b border-gray-200 p-6 sm:flex-row sm:items-start sm:justify-between">
+        <div className="border-b border-gray-200 pb-4">
           <div>
             <h3 className="text-lg font-semibold text-gray-900">Visitor Origins & Actual Growth</h3>
             <p className="mt-1 text-xs text-gray-500">Known-origin share excludes unknown origins; growth compares the selected period with its configured comparable period.</p>
           </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+          <div className="mt-3 flex flex-wrap items-center justify-start gap-2">
             {panelFilter("Visitor origins filters", "origins")}
             <select value={originScopeFilter} onChange={(event) => setOriginScopeFilter(event.target.value as OriginScope | "ALL")} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" aria-label="Filter domestic or international visitor origins">
               <option value="ALL">Domestic & international</option><option value="Domestic">Domestic</option><option value="International">International</option>
             </select>
+            <button type="button" onClick={() => setOriginScopeFilter("ALL")} className="min-h-10 rounded-lg px-3 py-2 text-xs font-semibold text-[#193364] underline underline-offset-2">Reset</button>
           </div>
         </div>
         <div className="analytics-origin-kpis mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -1409,19 +1422,21 @@ export default function Analytics() {
         </div>
         <div ref={originsTableRef} className="analytics-table-shell mt-4 max-h-[24rem] overflow-auto overscroll-contain touch-pan-x [-webkit-overflow-scrolling:touch]" aria-label="Visitor origins table">
           <table className="w-full min-w-[52rem] table-fixed">
-            <colgroup><col className="w-[24%]" /><col className="w-[16%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[15%]" /></colgroup>
+            <colgroup><col className="w-[7%]" /><col className="w-[20%]" /><col className="w-[14%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[9%]" /><col className="w-[11%]" /></colgroup>
             <thead className="sticky top-0 z-10 bg-gray-50 border-b border-gray-200"><tr>
-              {['Origin', 'Scope', 'Current', 'Prior', 'Change', 'Share'].map((label) => <th key={label} className="px-2 py-2 text-left text-[9px] font-semibold uppercase tracking-wider text-gray-700 sm:px-4 sm:py-3 sm:text-xs">{label}</th>)}
+              {['Rank', 'Origin', 'Scope', 'Current', 'Prior', 'Change', 'Share', 'Share (Distribution)'].map((label) => <th key={label} className="px-2 py-2 text-left text-[9px] font-semibold uppercase tracking-wider text-gray-700 sm:px-3 sm:py-3 sm:text-xs">{label}</th>)}
             </tr></thead>
             <tbody className="divide-y divide-gray-200">
-              {filteredOriginRows.length > 0 ? filteredOriginRows.map((origin) => <tr key={`${origin.scope}-${origin.origin}`} className="hover:bg-gray-50">
-                <td className="px-2 py-2 text-xs font-medium text-gray-900 sm:px-4 sm:py-3">{origin.origin}</td>
-                <td className="px-2 py-2 text-xs text-gray-600 sm:px-4 sm:py-3">{origin.scope}</td>
-                <td className="px-2 py-2 text-xs text-gray-900 sm:px-4 sm:py-3">{origin.currentVisitors.toLocaleString()}</td>
-                <td className="px-2 py-2 text-xs text-gray-600 sm:px-4 sm:py-3">{origin.previousVisitors.toLocaleString()}</td>
-                <td className={`px-2 py-2 text-xs font-medium sm:px-4 sm:py-3 ${origin.absoluteChange >= 0 ? "text-green-600" : "text-red-600"}`}>{origin.absoluteChange >= 0 ? "+" : ""}{origin.absoluteChange.toLocaleString()}</td>
-                <td className="px-2 py-2 text-xs text-gray-900 sm:px-4 sm:py-3">{origin.marketShare.toFixed(1)}%</td>
-              </tr>) : <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-500">No visitor-origin data matches the selected filter.</td></tr>}
+              {filteredOriginRows.length > 0 ? filteredOriginRows.map((origin, index) => <tr key={`${origin.scope}-${origin.origin}`} className="hover:bg-gray-50">
+                <td className="px-2 py-2 text-xs font-semibold text-gray-500 sm:px-3 sm:py-2">{index + 1}</td>
+                <td className="px-2 py-2 text-xs font-medium text-gray-900 sm:px-3 sm:py-2">{origin.origin}</td>
+                <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.scope}</td>
+                <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.currentVisitors.toLocaleString()}</td>
+                <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.previousVisitors.toLocaleString()}</td>
+                <td className={`px-2 py-2 text-xs font-medium sm:px-3 sm:py-2 ${origin.absoluteChange >= 0 ? "text-green-600" : "text-red-600"}`}>{origin.absoluteChange >= 0 ? "+" : ""}{origin.absoluteChange.toLocaleString()}</td>
+                <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.marketShare.toFixed(1)}%</td>
+                <td className="px-2 py-2 sm:px-3 sm:py-2"><div className="h-2 min-w-12 overflow-hidden rounded-full bg-[#D5DCE5]" aria-label={`${origin.marketShare.toFixed(1)} percent distribution`}><span className="block h-full rounded-full bg-[#29846C]" style={{ width: `${Math.min(100, Math.max(0, origin.marketShare))}%` }} /></div></td>
+              </tr>) : <tr><td colSpan={8} className="px-6 py-8 text-center text-gray-500">No visitor-origin data matches the selected filter.</td></tr>}
             </tbody>
           </table>
         </div>
