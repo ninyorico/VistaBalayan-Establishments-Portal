@@ -13,7 +13,7 @@ import {
   ReferenceDot,
   ResponsiveContainer,
 } from "recharts";
-import { Globe2, RefreshCw, TrendingUp } from "lucide-react";
+import { Globe2, Plane, RefreshCw, TrendingUp, Users } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import { getEstablishmentReportingMode, type ReportingMode } from "../../../lib/establishmentReportForms";
 import { formatResidencePlace } from "../../../lib/reporting";
@@ -1194,7 +1194,7 @@ export default function Analytics() {
         ? "#analytics-performance"
         : "#analytics-trends";
     const visibleRelated = selectedFindingId ? related.filter((anomaly) => anomaly.id === selectedFindingId) : related;
-    const visibleStandalone = selectedFindingId ? [] : standalone;
+    const visibleStandalone = selectedFindingId || related.length > 0 ? [] : standalone.slice(0, 2);
     const totalFindings = visibleRelated.length + visibleStandalone.length;
     return (
       <div className="analytics-ai-panel mt-5 border-t border-slate-200 pt-5" aria-label="AI findings related to this chart">
@@ -1262,12 +1262,11 @@ export default function Analytics() {
         <div className="analytics-section-header flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="analytics-title-icon"><TrendingUp aria-hidden="true" /></span>
-            <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Tourism Trends and Seasonal Patterns ({getAnalyticsYearRange(selectedYear).label})</h3>
-          </div>
-          <div className="analytics-summary-strip" aria-label="Analytics summary">
-            <span><small>Peak month</small><strong>{data.peakSeason.month || "N/A"}</strong></span>
-            <span><small>Top origin</small><strong>{data.topOrigin.location || "N/A"}</strong></span>
-            <span><small>Latest growth</small><strong>{data.growthRate === null ? "N/A" : `${data.growthRate.toFixed(1)}%`}</strong></span>
+            <div>
+              <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Tourism Trends and Seasonal Patterns ({getAnalyticsYearRange(selectedYear).label})</h3>
+              <p className="analytics-chart-context mt-1 text-xs text-slate-600"><span className="font-semibold text-[#193364]">Selected: {selectedYear}</span> vs <span className="font-semibold text-[#B7791F]">Comparison: {comparisonYear}</span> · solid lines are selected-period values; dashed lines are comparison-period values.</p>
+              {anomalyMarkers.length > 0 && <p className="analytics-chart-alert mt-1 text-xs font-medium text-red-700">Red markers identify periods with verified unusual declines. Review the related finding for the evidence.</p>}
+            </div>
           </div>
         </div>
         <div className="analytics-trends-grid mt-4">
@@ -1378,10 +1377,10 @@ export default function Analytics() {
           </div>
         </div>
         <div className="analytics-origin-kpis mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <div className="analytics-mini-card"><p>Total visitors (current)</p><strong>{data.originSummary.currentTotalVisitors.toLocaleString()}</strong><span>Selected period</span></div>
-          <div className="analytics-mini-card"><p>Total change</p><strong className={data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "text-emerald-700" : "text-red-700"}>{data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "+" : ""}{(data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors).toLocaleString()}</strong><span>Compared with {data.comparisonLabel}</span></div>
-          <div className="analytics-mini-card"><p>Top origin</p><strong>{filteredOriginRows[0]?.origin || "N/A"}</strong><span>{filteredOriginRows[0] ? `${filteredOriginRows[0].marketShare.toFixed(1)}% share` : "No origin data"}</span></div>
-          <div className="analytics-mini-card"><p>International share</p><strong>{data.originSummary.currentKnownVisitors > 0 ? `${((filteredOriginRows.filter((row) => row.scope === "International").reduce((sum, row) => sum + row.currentVisitors, 0) / data.originSummary.currentKnownVisitors) * 100).toFixed(1)}%` : "N/A"}</strong><span>Known-origin visitors</span></div>
+          <div className="analytics-mini-card"><span className="analytics-kpi-icon"><Users aria-hidden="true" /></span><div><p>Total visitors (current)</p><strong>{data.originSummary.currentTotalVisitors.toLocaleString()}</strong><span>Selected period</span></div></div>
+          <div className="analytics-mini-card is-positive"><span className="analytics-kpi-icon"><TrendingUp aria-hidden="true" /></span><div><p>Total change</p><strong className={data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "text-emerald-700" : "text-red-700"}>{data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "+" : ""}{(data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors).toLocaleString()}</strong><span>Compared with {data.comparisonLabel}</span></div></div>
+          <div className="analytics-mini-card"><span className="analytics-kpi-icon"><Globe2 aria-hidden="true" /></span><div><p>Top origin</p><strong>{filteredOriginRows[0]?.origin || "N/A"}</strong><span>{filteredOriginRows[0] ? `${filteredOriginRows[0].marketShare.toFixed(1)}% share` : "No origin data"}</span></div></div>
+          <div className="analytics-mini-card is-international"><span className="analytics-kpi-icon"><Plane aria-hidden="true" /></span><div><p>International share</p><strong>{data.originSummary.currentKnownVisitors > 0 ? `${((filteredOriginRows.filter((row) => row.scope === "International").reduce((sum, row) => sum + row.currentVisitors, 0) / data.originSummary.currentKnownVisitors) * 100).toFixed(1)}%` : "N/A"}</strong><span>Known-origin visitors</span></div></div>
         </div>
         <div ref={originsTableRef} className="analytics-table-shell mt-4 max-h-[24rem] overflow-auto overscroll-contain touch-pan-x [-webkit-overflow-scrolling:touch]" aria-label="Visitor origins table">
           <table className="w-full min-w-[52rem] table-fixed">

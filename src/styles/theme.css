@@ -1386,3 +1386,479 @@ input {
     -webkit-line-clamp: 2;
   }
 }
+
+/* Final VistaBalayan analytics contract.
+   This intentionally wins over the imported flat-dashboard rules above. */
+.analytics-page {
+  --analytics-surface: var(--light-gray-bg);
+  --analytics-text: var(--text-dark-navy);
+  --analytics-muted: var(--text-secondary);
+  --analytics-violet: var(--soft-purple);
+  --analytics-teal: var(--success-green);
+  --analytics-gold: var(--warning-orange);
+  --analytics-danger: var(--danger-red);
+  --analytics-raised: 9px 9px 16px rgba(163,177,198,.60), -9px -9px 16px rgba(255,255,255,.55);
+  --analytics-raised-small: 5px 5px 10px rgba(163,177,198,.60), -5px -5px 10px rgba(255,255,255,.52);
+  --analytics-inset: inset 5px 5px 9px rgba(163,177,198,.52), inset -5px -5px 9px rgba(255,255,255,.62);
+  color: var(--analytics-text);
+}
+
+.analytics-page .analytics-neumorphic-section,
+.analytics-page .analytics-performance-section {
+  border: 0 !important;
+  background: var(--analytics-surface) !important;
+  box-shadow: var(--analytics-raised) !important;
+}
+
+.analytics-page .analytics-performance-heading,
+.analytics-page .analytics-section-header {
+  border-color: rgba(163,177,198,.34) !important;
+}
+
+.analytics-page .analytics-inset,
+.analytics-page .analytics-performance-filterbar,
+.analytics-page .analytics-table-shell,
+.analytics-page .analytics-ranking-shell {
+  border: 0 !important;
+  background: var(--analytics-surface) !important;
+  box-shadow: var(--analytics-inset) !important;
+}
+
+.analytics-page .analytics-mini-card,
+.analytics-page .analytics-indicator-card,
+.analytics-page .analytics-composition-card,
+.analytics-page .analytics-decision-support,
+.analytics-page .analytics-ai-panel,
+.analytics-page .analytics-ai-finding-card {
+  border: 0 !important;
+  background: var(--analytics-surface) !important;
+  box-shadow: var(--analytics-raised-small) !important;
+}
+
+.analytics-page .analytics-mini-card,
+.analytics-page .analytics-indicator-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .65rem;
+}
+
+.analytics-page .analytics-mini-card > div,
+.analytics-page .analytics-indicator-card > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.analytics-page .analytics-kpi-icon,
+.analytics-page .analytics-indicator-icon {
+  display: inline-grid !important;
+  width: 2rem;
+  height: 2rem;
+  min-height: 0 !important;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: .7rem;
+  color: var(--analytics-violet) !important;
+  background: var(--analytics-surface);
+  box-shadow: var(--analytics-inset);
+}
+
+.analytics-page .analytics-kpi-icon svg,
+.analytics-page .analytics-indicator-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.analytics-page .analytics-mini-card.is-positive .analytics-kpi-icon,
+.analytics-page .analytics-indicator-card.is-teal .analytics-indicator-icon {
+  color: var(--analytics-teal) !important;
+}
+
+.analytics-page .analytics-mini-card.is-international .analytics-kpi-icon,
+.analytics-page .analytics-indicator-card.is-violet .analytics-indicator-icon {
+  color: var(--analytics-violet) !important;
+}
+
+.analytics-page .analytics-indicator-card.is-gold .analytics-indicator-icon {
+  color: var(--analytics-gold) !important;
+}
+
+.analytics-page .analytics-indicator-card.is-blue .analytics-indicator-icon {
+  color: var(--analytics-violet) !important;
+}
+
+.analytics-page .analytics-indicator-track {
+  display: block !important;
+  height: .34rem;
+  min-height: 0 !important;
+  overflow: hidden;
+  margin-top: .35rem;
+  border-radius: 999px;
+  background: rgba(163,177,198,.38);
+  box-shadow: inset 2px 2px 3px rgba(163,177,198,.38), inset -2px -2px 3px rgba(255,255,255,.52);
+}
+
+.analytics-page .analytics-indicator-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--analytics-violet);
+}
+
+.analytics-page .analytics-indicator-card.is-teal .analytics-indicator-track i { background: var(--analytics-teal); }
+.analytics-page .analytics-indicator-card.is-violet .analytics-indicator-track i { background: var(--analytics-violet); }
+.analytics-page .analytics-indicator-card.is-gold .analytics-indicator-track i { background: var(--analytics-gold); }
+
+.analytics-page .analytics-service-tabs {
+  border: 0;
+  background: var(--analytics-surface);
+  box-shadow: var(--analytics-inset);
+}
+
+.analytics-page .analytics-service-tabs button {
+  background: transparent;
+  box-shadow: none;
+}
+
+.analytics-page .analytics-service-tabs button.is-active {
+  background: var(--analytics-violet);
+  color: white;
+  box-shadow: var(--analytics-raised-small);
+}
+
+.analytics-page select,
+.analytics-page input,
+.analytics-page .analytics-performance-filterbar summary {
+  border: 0 !important;
+  background: var(--analytics-surface) !important;
+  box-shadow: var(--analytics-inset) !important;
+}
+
+.analytics-page .analytics-ranking-header,
+.analytics-page .analytics-ranking-shell th {
+  background: rgba(163,177,198,.12);
+}
+
+.analytics-page .analytics-ranking-shell tr:nth-child(even) td,
+.analytics-page .analytics-table-shell tr:nth-child(even) td {
+  background: rgba(255,255,255,.18);
+}
+
+.analytics-page .analytics-ranking-shell td,
+.analytics-page .analytics-table-shell td {
+  border-color: rgba(163,177,198,.24);
+}
+
+.analytics-page .analytics-rank-badge,
+.analytics-page .analytics-origin-rank {
+  border-color: var(--analytics-violet);
+  background: var(--analytics-surface);
+  color: var(--analytics-text);
+  box-shadow: var(--analytics-raised-small);
+}
+
+.analytics-page .analytics-ranking-shell tbody tr:nth-child(1) .analytics-rank-badge,
+.analytics-page .analytics-table-shell tbody tr:nth-child(1) .analytics-origin-rank {
+  border-color: var(--analytics-gold);
+  background: var(--analytics-gold);
+  color: white;
+}
+
+.analytics-page .analytics-ranking-shell tbody tr:nth-child(2) .analytics-rank-badge,
+.analytics-page .analytics-table-shell tbody tr:nth-child(2) .analytics-origin-rank {
+  border-color: #A3B1C6;
+  background: #A3B1C6;
+  color: white;
+}
+
+.analytics-page .analytics-ranking-shell tbody tr:nth-child(3) .analytics-rank-badge,
+.analytics-page .analytics-table-shell tbody tr:nth-child(3) .analytics-origin-rank {
+  border-color: #C9792B;
+  background: #C9792B;
+  color: white;
+}
+
+.analytics-page .analytics-score-value,
+.analytics-page .analytics-origin-change.is-positive {
+  color: #16775F;
+  background: rgba(56,178,172,.16);
+  box-shadow: inset 2px 2px 4px rgba(163,177,198,.24), inset -2px -2px 4px rgba(255,255,255,.44);
+}
+
+.analytics-page .analytics-chart-context {
+  color: var(--analytics-muted);
+}
+
+.analytics-page .analytics-chart-alert {
+  color: var(--analytics-danger) !important;
+}
+
+.analytics-page .recharts-cartesian-grid line {
+  stroke: rgba(163,177,198,.42);
+}
+
+.analytics-page .recharts-text {
+  fill: var(--analytics-text);
+  font-size: .65rem;
+}
+
+.analytics-page .analytics-ai-sticky-header {
+  border-color: rgba(163,177,198,.28);
+  background: rgba(224,229,236,.96);
+  box-shadow: 0 4px 8px rgba(163,177,198,.22);
+}
+
+.analytics-page .analytics-ai-finding-card[data-ai-detail="summary"] {
+  min-height: 0;
+  transition: transform 220ms ease-out, box-shadow 220ms ease-out;
+}
+
+.analytics-page .analytics-ai-finding-card[data-ai-detail="summary"]:hover,
+.analytics-page .analytics-ai-finding-card[data-ai-detail="summary"]:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 7px 7px 13px rgba(163,177,198,.64), -7px -7px 13px rgba(255,255,255,.6) !important;
+}
+
+.analytics-page .analytics-ai-finding-card[data-ai-detail="summary"] > div {
+  padding: .8rem;
+}
+
+.analytics-page .analytics-ai-finding-card[data-ai-detail="summary"] h3 {
+  font-size: .82rem;
+  line-height: 1.25;
+}
+
+.analytics-page .analytics-ai-finding-card[data-ai-detail="summary"] time,
+.analytics-page .analytics-ai-finding-card[data-ai-detail="summary"] [data-slot="badge"] {
+  font-size: .58rem;
+}
+
+.analytics-page .analytics-ai-finding-body.is-summary {
+  margin-top: .55rem;
+  line-height: 1.35;
+}
+
+.analytics-page .analytics-ai-finding-body.is-summary > p {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: .68rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.analytics-page .analytics-ai-view-detail {
+  display: inline-block;
+  margin-top: .15rem;
+  color: var(--analytics-violet) !important;
+}
+
+.analytics-page .analytics-ai-finding-card[data-ai-detail="expanded"] {
+  box-shadow: var(--analytics-inset) !important;
+}
+
+.analytics-page .analytics-decision-block {
+  border: 0 !important;
+  background: var(--analytics-surface) !important;
+  box-shadow: var(--analytics-inset);
+}
+
+.analytics-page .analytics-decision-block.is-finding { color: var(--analytics-violet); }
+.analytics-page .analytics-decision-block.is-action { color: var(--analytics-teal); }
+.analytics-page .analytics-decision-block.is-limitation { color: var(--analytics-gold); }
+
+@media (min-width: 900px) {
+  .analytics-page .analytics-neumorphic-section,
+  .analytics-page .analytics-performance-section {
+    border-radius: 1.65rem !important;
+    padding: .8rem 1rem !important;
+  }
+
+  .analytics-page .analytics-section-header {
+    padding-bottom: .55rem !important;
+  }
+
+  .analytics-page .analytics-title-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .analytics-page .analytics-chart-context,
+  .analytics-page .analytics-chart-alert {
+    font-size: .64rem;
+    line-height: 1.25;
+  }
+
+  .analytics-page .analytics-trends-grid {
+    gap: .75rem;
+    margin-top: .65rem;
+  }
+
+  .analytics-page .analytics-chart-column > .analytics-inset {
+    padding: .55rem .7rem;
+  }
+
+  .analytics-page .analytics-chart-column > .analytics-inset > div {
+    margin-bottom: .4rem;
+  }
+
+  .analytics-page .analytics-chart-column button,
+  .analytics-page .analytics-chart-column select,
+  .analytics-page .analytics-chart-column summary {
+    min-height: 1.9rem;
+    padding-top: .3rem;
+    padding-bottom: .3rem;
+    font-size: .65rem;
+  }
+
+  .analytics-page .analytics-ai-panel {
+    padding: .7rem;
+  }
+
+  .analytics-page .analytics-ai-sticky-header {
+    margin-right: -.7rem;
+    margin-left: -.7rem;
+    padding: .6rem .7rem;
+  }
+
+  .analytics-page .analytics-origin-kpis {
+    gap: .65rem;
+    margin-top: .65rem;
+  }
+
+  .analytics-page .analytics-origin-kpis .analytics-mini-card {
+    min-height: 4.2rem;
+    padding: .55rem .7rem;
+  }
+
+  .analytics-page .analytics-mini-card p {
+    font-size: .58rem;
+  }
+
+  .analytics-page .analytics-mini-card strong {
+    margin-top: .15rem;
+    font-size: 1.1rem;
+  }
+
+  .analytics-page .analytics-mini-card span:not(.analytics-kpi-icon) {
+    margin-top: .12rem;
+    font-size: .56rem;
+  }
+
+  .analytics-page .analytics-table-shell {
+    margin-top: .65rem;
+  }
+
+  .analytics-page .analytics-table-shell th {
+    padding: .42rem .55rem !important;
+    font-size: .55rem !important;
+  }
+
+  .analytics-page .analytics-table-shell td {
+    height: 1.9rem;
+    padding: .25rem .55rem !important;
+    font-size: .62rem !important;
+  }
+
+  .analytics-page .analytics-origin-rank {
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: .6rem;
+  }
+
+  .analytics-page .analytics-origin-change {
+    min-width: 3.6rem;
+    padding: .2rem .35rem;
+  }
+
+  .analytics-page .analytics-performance-section {
+    padding: .75rem .9rem !important;
+  }
+
+  .analytics-page .analytics-performance-heading {
+    padding-bottom: .45rem;
+  }
+
+  .analytics-page .analytics-performance-filterbar {
+    margin-top: .45rem;
+    padding: .35rem .5rem;
+  }
+
+  .analytics-page .analytics-performance-indicators {
+    gap: .4rem;
+    margin-top: .45rem;
+  }
+
+  .analytics-page .analytics-indicator-card {
+    min-height: 4rem;
+    padding: .45rem .55rem;
+  }
+
+  .analytics-page .analytics-indicator-card span:not(.analytics-indicator-icon):not(.analytics-indicator-track) {
+    font-size: .56rem;
+  }
+
+  .analytics-page .analytics-indicator-card strong {
+    margin-top: .15rem;
+    font-size: 1rem;
+  }
+
+  .analytics-page .analytics-indicator-card small {
+    display: none;
+  }
+
+  .analytics-page .analytics-ranking-shell {
+    margin-top: .45rem;
+  }
+
+  .analytics-page .analytics-ranking-header {
+    min-height: 2.2rem;
+    padding: .35rem .6rem;
+  }
+
+  .analytics-page .analytics-ranking-shell th {
+    padding: .32rem .55rem;
+  }
+
+  .analytics-page .analytics-ranking-shell td {
+    height: 1.65rem;
+    padding: .2rem .55rem;
+  }
+
+  .analytics-page .analytics-ranking-footer {
+    min-height: 1.5rem;
+    padding: .15rem .55rem;
+  }
+
+  .analytics-page .analytics-performance-lower {
+    gap: .55rem;
+    margin-top: .45rem;
+  }
+
+  .analytics-page .analytics-composition-card,
+  .analytics-page .analytics-decision-support {
+    padding: .55rem !important;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 700px) {
+  .analytics-page #analytics-trends,
+  .analytics-page .analytics-origins-section,
+  .analytics-page .analytics-performance-section {
+    height: calc(100dvh - 6rem) !important;
+    min-height: 0 !important;
+    max-height: 48rem;
+  }
+}
+
+@media (max-width: 899px) {
+  .analytics-page .analytics-ai-panel,
+  .analytics-page .analytics-performance-section {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible;
+  }
+
+  .analytics-page .analytics-performance-lower {
+    grid-template-columns: 1fr;
+  }
+}

@@ -266,9 +266,10 @@ export function AiAnomalyCard(anomaly: AiAnomalyCardProps) {
   const tone = severityTone(anomaly.severity);
   const decisionSupport = anomaly.decisionSupport || anomaly.input_snapshot?.decision_support as AiDecisionSupport | undefined;
   const actionPlan = decisionSupport?.recommended_actions?.filter((action) => action.action_description) || [];
+  const isSummary = Boolean(anomaly.onSelect) && !anomaly.selected;
 
   return (
-    <article className={cn("group relative h-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 shadow-[0_14px_40px_rgba(15,23,42,0.05)] transition-all duration-500 hover:-translate-y-0.5 hover:shadow-[0_18px_55px_rgba(15,23,42,0.08)]", anomaly.onSelect && "cursor-pointer", anomaly.selected && "ring-2 ring-[#193364]", anomaly.className)} data-ai-card-layout="shadcn-anomaly-editorial" onClick={anomaly.onSelect} onKeyDown={(event) => { if (anomaly.onSelect && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); anomaly.onSelect(); } }} role={anomaly.onSelect ? "button" : undefined} tabIndex={anomaly.onSelect ? 0 : undefined}>
+    <article className={cn("analytics-ai-finding-card group relative h-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 shadow-[0_14px_40px_rgba(15,23,42,0.05)] transition-all duration-500 hover:-translate-y-0.5 hover:shadow-[0_18px_55px_rgba(15,23,42,0.08)]", anomaly.onSelect && "cursor-pointer", anomaly.selected && "ring-2 ring-[#193364]", anomaly.className)} data-ai-card-layout="shadcn-anomaly-editorial" data-ai-detail={isSummary ? "summary" : "expanded"} onClick={anomaly.onSelect} onKeyDown={(event) => { if (anomaly.onSelect && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); anomaly.onSelect(); } }} role={anomaly.onSelect ? "button" : undefined} tabIndex={anomaly.onSelect ? 0 : undefined}>
       <div className="p-4 sm:p-5">
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
@@ -294,17 +295,18 @@ export function AiAnomalyCard(anomaly: AiAnomalyCardProps) {
           </time>
         </div>
 
-        <div className="mt-4 space-y-3 text-sm leading-6 text-slate-600">
-          <p className="text-justify hyphens-auto indent-5" data-ai-text-spacing="editorial-justified-indent">
+        <div className={cn("analytics-ai-finding-body mt-4 space-y-3 text-sm leading-6 text-slate-600", isSummary && "is-summary")}>
+          <p className={cn("hyphens-auto", !isSummary && "text-justify indent-5")} data-ai-text-spacing="editorial-justified-indent">
             <AiFormattedText text={formatAnomalyDescription(anomaly)} />
           </p>
-          {formatEvidence(anomaly.input_snapshot) && (
+          {isSummary && <span className="analytics-ai-view-detail text-xs font-semibold text-[#6C63FF]">View evidence and recommended actions</span>}
+          {!isSummary && formatEvidence(anomaly.input_snapshot) && (
             <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3 text-sm leading-6 text-slate-600">
               <span className="font-semibold text-slate-800">Verified Evidence:</span>{" "}
               {formatEvidence(anomaly.input_snapshot)}
             </div>
           )}
-          {actionPlan.length > 0 ? (
+          {!isSummary && (actionPlan.length > 0 ? (
             <div className="space-y-3" data-ai-action-plan="decision-support">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-slate-800">Recommended actions</span>
@@ -334,7 +336,7 @@ export function AiAnomalyCard(anomaly: AiAnomalyCardProps) {
             <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3 text-sm leading-6 text-amber-900" data-ai-action-note="unavailable">
               No evidence-supported recommendation is available for this finding.
             </div>
-          ) : null}
+          ) : null)}
 
         </div>
       </div>
