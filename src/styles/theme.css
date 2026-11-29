@@ -2231,3 +2231,23 @@ input {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+@media (min-width: 900px) and (min-height: 700px) {
+  .analytics-page #analytics-trends {
+    height: calc(100dvh - 8rem) !important;
+    max-height: 43rem;
+  }
+
+  .analytics-page .analytics-pattern-heading {
+    margin-top: .65rem !important;
+    margin-bottom: .3rem !important;
+  }
+
+  .analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] {
+    gap: .4rem;
+  }
+
+  .analytics-page .analytics-chart-frame {
+    min-height: 0;
+  }
+}
