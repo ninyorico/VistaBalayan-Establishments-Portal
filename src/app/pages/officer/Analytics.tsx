@@ -1359,8 +1359,8 @@ export default function Analytics() {
               <AreaChart data={chartData} margin={{ top: 44, right: 12, left: 4, bottom: 6 }}>
                 <defs>
                   <linearGradient id="analyticsVisitorFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#193364" stopOpacity={0.34} />
-                    <stop offset="95%" stopColor="#193364" stopOpacity={0.03} />
+                    <stop offset="5%" stopColor="#6C63FF" stopOpacity={0.34} />
+                    <stop offset="95%" stopColor="#6C63FF" stopOpacity={0.03} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={true} horizontal={true} />
@@ -1371,17 +1371,17 @@ export default function Analytics() {
               <Area
                 type="monotone"
                 dataKey="visitors"
-                stroke="#193364"
+                stroke="#6C63FF"
                 fill="url(#analyticsVisitorFill)"
                 fillOpacity={0.28}
-                dot={{ r: 3, strokeWidth: 1, fill: "#193364" }}
+                dot={{ r: 3, strokeWidth: 1, fill: "#6C63FF" }}
                 activeDot={{ r: 5 }}
                 name="Visitors"
               />
               <Area
                 type="monotone"
                 dataKey="comparisonVisitors"
-                stroke="#B7791F"
+                stroke="#3D4852"
                 strokeDasharray="6 4"
                 fill="none"
                 dot={false}
@@ -1389,22 +1389,22 @@ export default function Analytics() {
                 name={`Visitors (${comparisonYear})`}
               />
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "dayTourVisitors").map((item) => (
-                <ReferenceDot key={`day-tour-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#EF0019" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" color="#B42318" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
+                <ReferenceDot key={`day-tour-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#E35D6A" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" color="#E35D6A" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
               ))}
               <Area
                 type="monotone"
                 dataKey="guestCheckIns"
-                stroke="#D69A3A"
-                fill="#D69A3A"
+                stroke="#38B2AC"
+                fill="#38B2AC"
                 fillOpacity={0.16}
-                dot={{ r: 3, strokeWidth: 1, fill: "#D69A3A" }}
+                dot={{ r: 3, strokeWidth: 1, fill: "#38B2AC" }}
                 activeDot={{ r: 5 }}
                 name="Guest check-ins"
               />
               <Area
                 type="monotone"
                 dataKey="comparisonGuestCheckIns"
-                stroke="#8A5A12"
+                stroke="#E7A93B"
                 strokeDasharray="6 4"
                 fill="none"
                 dot={false}
@@ -1412,11 +1412,11 @@ export default function Analytics() {
                 name={`Guest check-ins (${comparisonYear})`}
               />
               {(analysisPattern === "all" || analysisPattern === "unusual-decline") && anomalyMarkers.filter((item) => item.metric === "overnightGuestCheckIns").map((item) => (
-                <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#EF0019" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" color="#B42318" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
+                <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#E35D6A" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" color="#E35D6A" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
               ))}
               {seasonalPeak && (analysisPattern === "all" || analysisPattern === "seasonal-peak") && <>
-                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors} r={7} fill="#0863E9" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Peak" color="#0863E9" />} />
-                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.guestCheckIns} r={7} fill="#D69A3A" stroke="#fff" strokeWidth={2} isFront />
+                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors} r={7} fill="#E7A93B" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Peak" color="#E7A93B" />} />
+                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.guestCheckIns} r={7} fill="#E7A93B" stroke="#fff" strokeWidth={2} isFront />
               </>}
             </AreaChart>
             </ResponsiveContainer>

@@ -1557,21 +1557,21 @@ input {
   box-shadow: var(--analytics-raised-small);
 }
 
-.analytics-page .analytics-ranking-shell tbody tr:nth-child(1) .analytics-rank-badge,
+.analytics-page .analytics-rank-badge[data-rank="1"],
 .analytics-page .analytics-table-shell tbody tr:nth-child(1) .analytics-origin-rank {
   border-color: var(--analytics-gold);
   background: var(--analytics-gold);
   color: white;
 }
 
-.analytics-page .analytics-ranking-shell tbody tr:nth-child(2) .analytics-rank-badge,
+.analytics-page .analytics-rank-badge[data-rank="2"],
 .analytics-page .analytics-table-shell tbody tr:nth-child(2) .analytics-origin-rank {
   border-color: #A3B1C6;
   background: #A3B1C6;
   color: white;
 }
 
-.analytics-page .analytics-ranking-shell tbody tr:nth-child(3) .analytics-rank-badge,
+.analytics-page .analytics-rank-badge[data-rank="3"],
 .analytics-page .analytics-table-shell tbody tr:nth-child(3) .analytics-origin-rank {
   border-color: #C9792B;
   background: #C9792B;
@@ -2313,6 +2313,52 @@ input {
   flex: 1 1 13.5rem;
 }
 
+/* Performance filters use the same inset control treatment as Origins. */
+.analytics-page .analytics-performance-filterbar {
+  border: 0;
+  border-radius: .8rem;
+  background: var(--analytics-surface);
+  box-shadow: var(--analytics-inset);
+}
+.analytics-page .analytics-performance-filterbar > label > span {
+  color: var(--analytics-text);
+  font-size: .62rem;
+}
+.analytics-page .analytics-performance-filterbar select,
+.analytics-page .analytics-performance-filterbar summary,
+.analytics-page .analytics-ranking-tools select,
+.analytics-page .analytics-search input {
+  min-height: 2.5rem;
+  border: 0 !important;
+  border-radius: .65rem;
+  background: var(--analytics-surface) !important;
+  box-shadow: var(--analytics-inset) !important;
+  color: var(--analytics-text);
+  font-size: .78rem;
+  font-weight: 600;
+}
+.analytics-page .analytics-performance-filterbar select,
+.analytics-page .analytics-performance-filterbar summary,
+.analytics-page .analytics-ranking-tools select { padding: .5rem .75rem; }
+.analytics-page .analytics-search input { padding: .5rem .75rem .5rem 2rem; }
+.analytics-page .analytics-search svg { top: 50%; transform: translateY(-50%); }
+.analytics-page .analytics-performance-filterbar :is(select, summary):focus-visible,
+.analytics-page .analytics-ranking-tools :is(select, input):focus-visible,
+.analytics-page .analytics-service-tabs button:focus-visible {
+  outline: 2px solid var(--analytics-violet);
+  outline-offset: 2px;
+}
+.analytics-page .analytics-performance-scope details { min-width: 0; }
+.analytics-page .analytics-performance-scope summary { gap: .6rem; }
+@media (max-width: 800px) {
+  .analytics-page .analytics-performance-scope { min-width: min(100%, 13rem) !important; }
+  .analytics-page .analytics-performance-filterbar > label { min-width: 0; }
+}
+@media (max-width: 520px) {
+  .analytics-page .analytics-ranking-tools > select { flex: 1 1 9rem; }
+  .analytics-page .analytics-ranking-tools .analytics-search { min-width: 0; }
+}
+
 /* Visitor origins: consistent controls and aligned, responsive filter columns. */
 .analytics-page .analytics-origins-filterbar {
   display: grid;
@@ -2587,3 +2633,66 @@ input {
     min-height: 0;
   }
 }
+
+/* Analytics palette: portal surfaces and restrained semantic accents only.
+   Color treatment is scoped here; existing card geometry stays unchanged. */
+.analytics-page .analytics-title-icon,
+.analytics-page .analytics-section-kicker,
+.analytics-page .analytics-card-title > svg { color: var(--analytics-violet); }
+.analytics-page .analytics-performance-heading h3,
+.analytics-page .analytics-ranking-header h4,
+.analytics-page .analytics-ranking-shell td strong,
+.analytics-page .analytics-card-title h4,
+.analytics-page .analytics-composition-label strong,
+.analytics-page .analytics-indicator-card strong { color: var(--analytics-text); }
+.analytics-page .analytics-trend-filter-box {
+  border-color: var(--border-gray);
+  background: var(--analytics-surface);
+  box-shadow: var(--analytics-inset);
+}
+.analytics-page .analytics-panel-filter.is-trends :is(summary, select, input) {
+  border-color: var(--border-gray) !important;
+  background: var(--analytics-surface) !important;
+  box-shadow: var(--analytics-inset) !important;
+}
+.analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] button {
+  border-color: var(--border-gray);
+  background: var(--analytics-surface);
+  box-shadow: var(--analytics-raised-small);
+}
+.analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] button[aria-pressed="true"] {
+  border-color: var(--analytics-violet);
+  background: var(--analytics-violet) !important;
+  box-shadow: var(--analytics-inset) !important;
+}
+.analytics-page .analytics-refresh-status {
+  border-color: var(--border-gray);
+  background: var(--analytics-surface);
+  color: var(--analytics-text);
+}
+.analytics-page .analytics-ranking-header,
+.analytics-page .analytics-ranking-shell th,
+.analytics-page .analytics-table-shell th {
+  background: rgba(163,177,198,.12);
+}
+.analytics-page .analytics-ranking-shell td.is-positive,
+.analytics-page .analytics-score-value { color: #0E5A72; }
+.analytics-page .analytics-score-value { background: rgba(56,178,172,.12); }
+.analytics-page .analytics-decision-support .text-violet-800,
+.analytics-page .analytics-decision-block.is-finding > p:first-child { color: var(--analytics-violet) !important; }
+.analytics-page .analytics-decision-block.is-action > p:first-child { color: #0E5A72 !important; }
+.analytics-page .analytics-decision-support > div:first-child > button {
+  background: var(--analytics-violet);
+}
+.analytics-page .analytics-decision-support > div:nth-child(2) > div:first-child,
+.analytics-page .analytics-decision-support > div:nth-child(2) > div > div:first-child,
+.analytics-page .analytics-decision-support > div:nth-child(2) > div > div:last-child {
+  background: var(--analytics-surface) !important;
+}
+.analytics-page .analytics-ai-panel [class~="bg-sky-50"],
+.analytics-page .analytics-ai-panel [class~="bg-sky-50/70"] {
+  background-color: rgba(108,99,255,.10) !important;
+}
+.analytics-page .analytics-ai-panel [class~="text-sky-700"],
+.analytics-page .analytics-ai-panel [class~="text-sky-600"] { color: var(--analytics-violet) !important; }
+.analytics-page .analytics-ai-panel [class~="border-sky-200"] { border-color: rgba(108,99,255,.25) !important; }
