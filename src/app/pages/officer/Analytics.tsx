@@ -48,6 +48,7 @@ interface AnalyticsData {
   topOrigin: { location: string; percentage: number };
   growthRate: number | null;
   comparisonLabel: string;
+  originComparisonLabel: string;
   comparisonRankings: { name: string; current: number; comparison: number; change: number | null }[];
   customerFeedback: CustomerFeedbackRow[];
   feedbackThemes: FeedbackTheme[];
@@ -208,7 +209,7 @@ const seasonalTickLabel = (value: string, index: number) => {
   return String(value).split(" ")[0];
 };
 
-const performanceColors = ["#193364", "#0E5A72", "#D69A3A", "#E9C98A", "#6C63FF", "#E65355"];
+const performanceColors = ["#193364", "#0E5A72", "#D69A3A", "#E9C98A", "#6C9772", "#E65355"];
 
 const monthKey = (date: string) => date.slice(0, 7);
 const todayInManila = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -246,6 +247,11 @@ const getComparisonPeriod = (period: ReportPeriodSelection, year: number): Repor
 
 const getComparisonLabel = (period: ReportPeriodSelection, comparisonYear: string) =>
   period.type === "year" ? `Year ${comparisonYear}` : `${period.type === "quarter" ? `Q${period.quarter}` : period.type === "month" ? new Date(2000, period.month, 1).toLocaleString("default", { month: "short" }) : period.type === "week" ? `Week ${period.week}` : "Custom range"} ${comparisonYear}`;
+const getEffectiveComparisonRange = (period: ReportPeriodSelection, year: number) => {
+  const comparison = getComparisonPeriod(period, year);
+  const range = getEffectivePeriodRange(comparison);
+  return period.type === "year" && comparison.endDate ? { ...range, endDate: comparison.endDate } : range;
+};
 
 const aiFindingMatchesPeriod = (anomaly: AnalyticsAiAnomaly, period: ReportPeriodSelection) => {
   const month = anomaly.input_snapshot?.current_month;
@@ -295,6 +301,7 @@ export default function Analytics() {
     topOrigin: { location: "", percentage: 0 },
     growthRate: null,
     comparisonLabel: "",
+    originComparisonLabel: "",
     comparisonRankings: [],
     customerFeedback: [],
     feedbackThemes: [],
@@ -312,6 +319,8 @@ export default function Analytics() {
   const hasLoadedRef = useRef(false);
   const currentDate = new Date();
   const [analyticsPeriod, setAnalyticsPeriod] = useState<ReportPeriodSelection>({ type: "year", year: currentDate.getFullYear(), month: currentDate.getMonth(), quarter: Math.floor(currentDate.getMonth() / 3) + 1, week: 1 });
+  const [originPeriod, setOriginPeriod] = useState<ReportPeriodSelection>({ type: "year", year: currentDate.getFullYear(), month: currentDate.getMonth(), quarter: Math.floor(currentDate.getMonth() / 3) + 1, week: 1 });
+  const [performancePeriod, setPerformancePeriod] = useState<ReportPeriodSelection>({ type: "year", year: currentDate.getFullYear(), month: currentDate.getMonth(), quarter: Math.floor(currentDate.getMonth() / 3) + 1, week: 1 });
   const selectedYear = String(analyticsPeriod.year);
   const [comparisonYear, setComparisonYear] = useState(String(currentDate.getFullYear() - 1));
   const [aiAnomalies, setAiAnomalies] = useState<AnalyticsAiAnomaly[]>([]);
@@ -337,7 +346,7 @@ export default function Analytics() {
       fetchAnalytics();
     }, hasLoadedRef.current ? 250 : 0);
     return () => window.clearTimeout(timer);
-  }, [analyticsPeriod, comparisonYear, selectedEstablishmentIds, originEstablishmentIds]);
+  }, [analyticsPeriod, originPeriod, performancePeriod, comparisonYear, selectedEstablishmentIds, originEstablishmentIds]);
 
   const fetchAnalytics = async () => {
     if (hasLoadedRef.current) {
@@ -348,8 +357,12 @@ export default function Analytics() {
       setLoading(true);
     }
     const selectedRange = getEffectivePeriodRange(analyticsPeriod);
-    const comparisonPeriod = getComparisonPeriod(analyticsPeriod, Number(comparisonYear));
-    const comparisonRange = getEffectivePeriodRange(comparisonPeriod);
+    const comparisonRange = getEffectiveComparisonRange(analyticsPeriod, Number(comparisonYear));
+    const originRange = getEffectivePeriodRange(originPeriod);
+    const originComparisonRange = getEffectiveComparisonRange(originPeriod, originPeriod.year - 1);
+    const performanceRange = getEffectivePeriodRange(performancePeriod);
+    const performanceComparisonRange = getEffectiveComparisonRange(performancePeriod, performancePeriod.year - 1);
+    const sameRange = (a: { startDate: string; endDate: string }, b: { startDate: string; endDate: string }) => a.startDate === b.startDate && a.endDate === b.endDate;
 
     const fetchAllReports = async (
       table: "visitor_reports" | "accommodation_reports",
@@ -435,29 +448,11 @@ export default function Analytics() {
       .limit(MAX_AI_ITEMS);
     const scopedAiInsightQuery = selectedEstablishmentId ? aiInsightQuery.eq("establishment_id", selectedEstablishmentId) : aiInsightQuery.is("establishment_id", null);
     const feedbackSummaryQuery = supabase.from("establishment_rating_summaries").select("establishment_id,average_rating,rating_count,positive_rating_percentage,customer_satisfaction_score,feedback_eligibility");
-    const demoRatingQuery = selectedEstablishmentId
-      ? supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("reporting_year", Number(selectedYear))
-      : supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("reporting_year", Number(selectedYear));
-    const demoVisitorQuery = selectedEstablishmentIds.length === 1
-      ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
-      : selectedEstablishmentIds.length > 1
-        ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
-        : supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate);
-    const demoComparisonVisitorQuery = selectedEstablishmentIds.length === 1
-      ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
-      : selectedEstablishmentIds.length > 1
-        ? supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
-        : supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate);
-    const demoAccommodationQuery = selectedEstablishmentIds.length === 1
-      ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
-      : selectedEstablishmentIds.length > 1
-        ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate)
-        : supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", selectedRange.startDate).lte("report_date", selectedRange.endDate);
-    const demoComparisonAccommodationQuery = selectedEstablishmentIds.length === 1
-      ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
-      : selectedEstablishmentIds.length > 1
-        ? supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate)
-        : supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", comparisonRange.startDate).lte("report_date", comparisonRange.endDate);
+    const demoRatingQuery = supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("reporting_year", performancePeriod.year);
+    const demoVisitorQuery = supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceRange.startDate).lte("report_date", performanceRange.endDate);
+    const demoComparisonVisitorQuery = supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceComparisonRange.startDate).lte("report_date", performanceComparisonRange.endDate);
+    const demoAccommodationQuery = supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceRange.startDate).lte("report_date", performanceRange.endDate);
+    const demoComparisonAccommodationQuery = supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceComparisonRange.startDate).lte("report_date", performanceComparisonRange.endDate);
 
     const [
       { data: establishmentData, error: establishmentError },
@@ -513,6 +508,17 @@ export default function Analytics() {
       demoComparisonAccommodationQuery,
       fetchAvailableReportYears(),
     ]);
+    const [originVisitorResult, originComparisonResult, performanceVisitorResult, performanceAccommodationResult, performancePriorVisitorResult, performancePriorAccommodationResult] = await Promise.all([
+      sameRange(originRange, selectedRange) ? visitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests, residence_type, place_of_residence", originRange),
+      sameRange(originComparisonRange, comparisonRange) ? comparisonVisitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests, residence_type, place_of_residence", originComparisonRange),
+      sameRange(performanceRange, selectedRange) ? visitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests", performanceRange),
+      sameRange(performanceRange, selectedRange) ? accommodationResult : fetchAllReports("accommodation_reports", "establishment_id, report_date, total_rooms, total_occupied_rooms, total_check_ins, total_guest_nights", performanceRange),
+      sameRange(performanceComparisonRange, comparisonRange) ? comparisonVisitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests", performanceComparisonRange),
+      sameRange(performanceComparisonRange, comparisonRange) ? comparisonAccommodationResult : fetchAllReports("accommodation_reports", "establishment_id, report_date, total_check_ins", performanceComparisonRange),
+    ]);
+    for (const [section, result] of [["Origins", originVisitorResult], ["Origins comparison", originComparisonResult], ["Performance visitors", performanceVisitorResult], ["Performance accommodation", performanceAccommodationResult], ["Performance comparison visitors", performancePriorVisitorResult], ["Performance comparison accommodation", performancePriorAccommodationResult]] as const) {
+      if (result.error) console.error(`Error fetching ${section} analytics:`, result.error);
+    }
 
     const currentRuleAnomalies = (aiAnomalyResult.data || []).filter((row) => row.input_snapshot?.rule_version === AI_RULE_VERSION);
     const currentRuleInsights = (aiInsightResult.data || []).filter((row) => row.input_snapshot?.rule_version === AI_RULE_VERSION);
@@ -544,10 +550,10 @@ export default function Analytics() {
     const demoComparisonVisitors = (demoComparisonVisitorResult.data || []) as unknown as AnalyticsDemoVisitorReport[];
     const demoAccommodations = (demoAccommodationResult.data || []) as unknown as AnalyticsDemoAccommodationReport[];
     const demoComparisonAccommodations = (demoComparisonAccommodationResult.data || []) as unknown as AnalyticsDemoAccommodationReport[];
-    const performanceVisitors: VisitorReport[] = [...allVisitors, ...demoVisitors];
-    const performanceComparisonVisitors: VisitorReport[] = [...((comparisonVisitorResult.data || []) as unknown as VisitorReport[]), ...demoComparisonVisitors];
-    const performanceAccommodations: AccommodationReport[] = [...allAccommodations, ...demoAccommodations];
-    const performanceComparisonAccommodations: AccommodationReport[] = [...((comparisonAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoComparisonAccommodations];
+    const performanceVisitors: VisitorReport[] = [...((performanceVisitorResult.data || []) as unknown as VisitorReport[]), ...demoVisitors];
+    const performanceComparisonVisitors: VisitorReport[] = [...((performancePriorVisitorResult.data || []) as unknown as VisitorReport[]), ...demoComparisonVisitors];
+    const performanceAccommodations: AccommodationReport[] = [...((performanceAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoAccommodations];
+    const performanceComparisonAccommodations: AccommodationReport[] = [...((performancePriorAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoComparisonAccommodations];
     const comparisonVisitors = (comparisonVisitorResult.data || []) as unknown as VisitorReport[];
     const comparisonAccommodations = (comparisonAccommodationResult.data || []) as unknown as AccommodationReport[];
     const currentVisitorTotals = new Map<string, number>();
@@ -705,8 +711,8 @@ export default function Analytics() {
       });
       return { counts, total, unknown };
     };
-    const originVisitors = scopeRows(allVisitors, originEstablishmentIds);
-    const originComparisonVisitors = scopeRows(comparisonVisitors, originEstablishmentIds);
+    const originVisitors = scopeRows((originVisitorResult.data || []) as unknown as VisitorReport[], originEstablishmentIds);
+    const originComparisonVisitors = scopeRows((originComparisonResult.data || []) as unknown as VisitorReport[], originEstablishmentIds);
     const currentOrigins = aggregateOrigins(originVisitors);
     const previousOrigins = aggregateOrigins(originComparisonVisitors);
     const originKeys = new Set([...currentOrigins.counts.keys(), ...previousOrigins.counts.keys()]);
@@ -721,7 +727,7 @@ export default function Analytics() {
       previousUnknownVisitors: previousOrigins.unknown,
     });
     const visitorOrigins = originMetrics.rows;
-    const originCounts: Record<string, number> = Object.fromEntries(visitorOrigins.map((row) => [row.origin, row.currentVisitors]));
+    const trendOrigins = aggregateOrigins(visitors);
 
     const peakKey = sortedMonthKeys.reduce(
       (best, key) => (monthlyData[key].visitors > (monthlyData[best]?.visitors || 0) ? key : best),
@@ -730,7 +736,7 @@ export default function Analytics() {
     const peakIndex = sortedMonthKeys.indexOf(peakKey);
     const beforePeakKey = peakIndex > 0 ? sortedMonthKeys[peakIndex - 1] : "";
 
-    const [topLocation, topVisitors] = Object.entries(originCounts).sort((a, b) => b[1] - a[1])[0] || ["", 0];
+    const [topLocation, topVisitors] = [...trendOrigins.counts.values()].map((item) => [item.origin, item.visitors] as const).sort((a, b) => b[1] - a[1])[0] || ["", 0];
 
     const feedbackSummaryRows = (feedbackSummaryResult.data || []) as CustomerFeedbackRow[];
     if (feedbackSummaryResult.error) console.error("Error fetching feedback summaries:", feedbackSummaryResult.error);
@@ -801,7 +807,7 @@ export default function Analytics() {
       },
     });
 
-    const activePerformanceKey = `${selectedRange.startDate}:${selectedRange.endDate}`;
+    const activePerformanceKey = `${performanceRange.startDate}:${performanceRange.endDate}`;
     const activePerformanceRows = establishments.flatMap((establishment) => {
       const mode = getEstablishmentReportingMode(establishment);
       const rows: PerformanceInputWithMode[] = [];
@@ -833,7 +839,7 @@ export default function Analytics() {
       const combinedAverage = combinedCount > 0
         ? ((Number(feedback?.average_rating || 0) * genuineCount) + demoRatings.reduce((sum, rating) => sum + rating, 0)) / combinedCount
         : null;
-      const expectedReports = Math.max(0, daysInRange(selectedRange.startDate, selectedRange.endDate));
+      const expectedReports = Math.max(0, daysInRange(performanceRange.startDate, performanceRange.endDate));
       const submittedReports = new Set(currentRows.map((item) => item.report_date.slice(0, 10))).size;
       return {
         id: row.id,
@@ -849,7 +855,7 @@ export default function Analytics() {
       };
     });
     const performanceScores = buildPerformanceScores(performanceScoreInputs);
-    const comparisonExpectedReports = Math.max(0, daysInRange(comparisonRange.startDate, comparisonRange.endDate));
+    const comparisonExpectedReports = Math.max(0, daysInRange(performanceComparisonRange.startDate, performanceComparisonRange.endDate));
     const performanceComparisonEvidence: PerformanceComparisonEvidence[] = establishments.flatMap((establishment) => {
       const mode = getEstablishmentReportingMode(establishment);
       const rows: PerformanceComparisonEvidence[] = [];
@@ -883,13 +889,14 @@ export default function Analytics() {
       },
       topOrigin: {
         location: topLocation,
-        percentage: originMetrics.currentKnownVisitors > 0 ? Math.round((topVisitors / originMetrics.currentKnownVisitors) * 100) : 0,
+        percentage: trendOrigins.total - trendOrigins.unknown > 0 ? Math.round((topVisitors / (trendOrigins.total - trendOrigins.unknown)) * 100) : 0,
       },
       growthRate: percentChange(
         monthlyData[latestMonth]?.visitors || 0,
         monthlyData[previousMonth]?.visitors || 0
       ),
       comparisonLabel: getComparisonLabel(analyticsPeriod, comparisonYear),
+      originComparisonLabel: getComparisonLabel(originPeriod, String(originPeriod.year - 1)),
       comparisonRankings,
       customerFeedback,
       feedbackThemes,
@@ -910,7 +917,7 @@ export default function Analytics() {
     setAiRefreshError(null);
     try {
       const selectedRange = getEffectivePeriodRange(analyticsPeriod);
-      const comparisonRange = getEffectivePeriodRange(getComparisonPeriod(analyticsPeriod, Number(comparisonYear)));
+      const comparisonRange = getEffectiveComparisonRange(analyticsPeriod, Number(comparisonYear));
       await geminiService.refreshAllData({
         selectedStartDate: selectedRange.startDate,
         selectedEndDate: selectedRange.endDate,
@@ -937,13 +944,15 @@ export default function Analytics() {
     const ids = section === "origins" ? originEstablishmentIds : selectedEstablishmentIds;
     const setIds = section === "origins" ? setOriginEstablishmentIds : setSelectedEstablishmentIds;
     const scopeLabel = ids.length === 0 ? "All establishments" : `${ids.length} establishment${ids.length === 1 ? "" : "s"} selected`;
-    const periodSelectionLabel = analyticsPeriod.type === "year"
+    const sectionPeriod = section === "origins" ? originPeriod : analyticsPeriod;
+    const setSectionPeriod = section === "origins" ? setOriginPeriod : setAnalyticsPeriod;
+    const periodSelectionLabel = sectionPeriod.type === "year"
       ? "Year"
-      : analyticsPeriod.type === "month"
+      : sectionPeriod.type === "month"
         ? "Month"
-        : analyticsPeriod.type === "quarter"
+        : sectionPeriod.type === "quarter"
           ? "Year / quarter"
-          : analyticsPeriod.type === "week"
+          : sectionPeriod.type === "week"
             ? "Year / week"
             : "Date range";
     return (
@@ -971,7 +980,7 @@ export default function Analytics() {
         </>}
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">{section === "origins" ? "Period" : label}</p>
         <p className="analytics-period-selection-label shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{periodSelectionLabel}</p>
-        <ReportPeriodFilter value={analyticsPeriod} availableYears={analyticsYears.map(Number)} onChange={setAnalyticsPeriod} className={`analytics-period-filter period-${analyticsPeriod.type} w-full sm:w-auto`} />
+        <ReportPeriodFilter value={sectionPeriod} availableYears={analyticsYears.map(Number)} onChange={(next) => { setSectionPeriod(next); if (section === "trends") setSelectedFindingId(null); }} className={`analytics-period-filter period-${sectionPeriod.type} w-full sm:w-auto`} />
       </div>
     );
   };
@@ -1009,21 +1018,23 @@ export default function Analytics() {
     return endDate > today && selectedYear === today.slice(0, 4) ? today.slice(0, 7) : endDate.slice(0, 7);
   })();
   const activeEvidenceRange = getEffectivePeriodRange(analyticsPeriod);
+  const activeOriginRange = getEffectivePeriodRange(originPeriod);
+  const activePerformanceRange = getEffectivePeriodRange(performancePeriod);
   const activeEvidenceLabel = analyticsPeriod.type === "year"
     ? `YTD ${selectedYear} (${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate})`
     : `${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate}`;
   const originPeak = data.visitorOrigins[0];
   const originFindings: AnalyticsAiAnomaly[] = originPeak ? [{
-    id: `visitor-origins-${selectedYear}`,
+    id: `visitor-origins-${originPeriod.year}`,
     anomaly_type: "Visitor origin market pattern",
     severity: "low",
-    description: `${originPeak.origin} is the largest reported known-origin market for ${activeEvidenceLabel} with ${originPeak.currentVisitors.toLocaleString()} visitors, ${originPeak.marketShare.toFixed(1)}% of known origins, and ${originPeak.growthRate === null ? "no comparable prior-origin baseline" : `${originPeak.growthRate >= 0 ? "growth" : "decline"} of ${Math.abs(originPeak.growthRate).toFixed(1)}%`}.`,
+    description: `${originPeak.origin} is the largest reported known-origin market for ${activeOriginRange.startDate} to ${activeOriginRange.endDate} with ${originPeak.currentVisitors.toLocaleString()} visitors, ${originPeak.marketShare.toFixed(1)}% of known origins, and ${originPeak.growthRate === null ? "no comparable prior-origin baseline" : `${originPeak.growthRate >= 0 ? "growth" : "decline"} of ${Math.abs(originPeak.growthRate).toFixed(1)}%`}.`,
     recommendation: "",
     detected_at: new Date().toISOString(),
     is_resolved: false,
-    input_snapshot: { metric: "visitorOrigins", ...(analyticsPeriod.type === "month" ? { current_month: evidenceMonth } : {}), period_label: activeEvidenceLabel, analysis_period: { type: analyticsPeriod.type, selectedStartDate: activeEvidenceRange.startDate, selectedEndDate: activeEvidenceRange.endDate }, origin: originPeak.origin, current_value: originPeak.currentVisitors, previous_value: originPeak.previousVisitors, growth_percent: originPeak.growthRate, market_share: originPeak.marketShare, origin_coverage_percent: data.originSummary.currentOriginCoverage, unknown_origin_visitors: data.originSummary.currentUnknownVisitors, classification: originPeak.classification },
+    input_snapshot: { metric: "visitorOrigins", ...(originPeriod.type === "month" ? { current_month: `${originPeriod.year}-${String(originPeriod.month + 1).padStart(2, "0")}` } : {}), period_label: `${activeOriginRange.startDate} to ${activeOriginRange.endDate}`, analysis_period: { type: originPeriod.type, selectedStartDate: activeOriginRange.startDate, selectedEndDate: activeOriginRange.endDate }, origin: originPeak.origin, current_value: originPeak.currentVisitors, previous_value: originPeak.previousVisitors, growth_percent: originPeak.growthRate, market_share: originPeak.marketShare, origin_coverage_percent: data.originSummary.currentOriginCoverage, unknown_origin_visitors: data.originSummary.currentUnknownVisitors, classification: originPeak.classification },
   }] : [];
-  const activePerformanceKey = `${activeEvidenceRange.startDate}:${activeEvidenceRange.endDate}`;
+  const activePerformanceKey = `${activePerformanceRange.startDate}:${activePerformanceRange.endDate}`;
   const performanceRows = data.performancePeriods[activePerformanceKey] || [];
   const establishmentNames = new Map(performanceRows.map((row) => [row.id, row.name]));
   const feedbackRows = [...data.customerFeedback]
@@ -1038,14 +1049,14 @@ export default function Analytics() {
     return counts;
   }, {});
   const performanceFindings: AnalyticsAiAnomaly[] = performanceRows.length > 0 ? [{
-    id: `establishment-performance-${selectedYear}`,
+    id: `establishment-performance-${performancePeriod.year}`,
     anomaly_type: "Establishment visitor-volume distribution",
     severity: "low",
-    description: `The active ${activeEvidenceLabel} contains ${performanceRows.length} establishment service records across day-tour and overnight categories. The distribution is based on reported volume, not quality or profitability.`,
+    description: `The active ${activePerformanceRange.startDate} to ${activePerformanceRange.endDate} contains ${performanceRows.length} establishment service records across day-tour and overnight categories. The distribution is based on reported volume, not quality or profitability.`,
     recommendation: "",
     detected_at: new Date().toISOString(),
     is_resolved: false,
-    input_snapshot: { metric: "establishmentPerformance", ...(analyticsPeriod.type === "month" ? { current_month: evidenceMonth } : {}), period_label: activeEvidenceLabel, analysis_period: { type: analyticsPeriod.type, selectedStartDate: activeEvidenceRange.startDate, selectedEndDate: activeEvidenceRange.endDate }, current_value: performanceRows.length, classification_counts: performanceCounts },
+    input_snapshot: { metric: "establishmentPerformance", ...(performancePeriod.type === "month" ? { current_month: `${performancePeriod.year}-${String(performancePeriod.month + 1).padStart(2, "0")}` } : {}), period_label: `${activePerformanceRange.startDate} to ${activePerformanceRange.endDate}`, analysis_period: { type: performancePeriod.type, selectedStartDate: activePerformanceRange.startDate, selectedEndDate: activePerformanceRange.endDate }, current_value: performanceRows.length, classification_counts: performanceCounts },
   }] : [];
   const feedbackDecisionSegments = classifyFeedbackDecisionSegments(feedbackRows.map((row) => {
     const performance = performanceRows.find((item) => item.id === row.establishment_id);
@@ -1307,7 +1318,7 @@ export default function Analytics() {
       <header className="analytics-page-hero">
         <p>Tourism Intelligence</p>
         <h1>Analytics Dashboard</h1>
-        <span>Data-driven tourism analytics and decision support for the selected reporting period. Rankings, charts, origins, and performance findings use the active filter.</span>
+        <span>Data-driven tourism analytics and decision support. Trends, visitor origins, and establishment performance each use their own reporting filters.</span>
       </header>
 
       <section className="analytics-overview-kpis" aria-label="Analytics overview">
@@ -1350,7 +1361,7 @@ export default function Analytics() {
             <button type="button" onClick={() => setAnalysisPattern("all")} className="text-xs font-semibold text-[#193364] underline underline-offset-2">Reset chart filter</button>
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Tourism pattern filter">
-            {patternOptions.map((option) => <button key={option.value} type="button" aria-pressed={analysisPattern === option.value} onClick={() => setAnalysisPattern(option.value)} className={`rounded-full px-3 py-2 text-xs font-semibold transition ${analysisPattern === option.value ? "bg-[#6C63FF] text-white shadow-inner" : "bg-white text-slate-700 shadow-sm"}`}>{option.label}</button>)}
+            {patternOptions.map((option) => <button key={option.value} type="button" aria-pressed={analysisPattern === option.value} onClick={() => { setAnalysisPattern(option.value); setSelectedFindingId(null); }} className={`rounded-full px-3 py-2 text-xs font-semibold transition ${analysisPattern === option.value ? "bg-[#193364] text-white shadow-inner" : "bg-white text-slate-700 shadow-sm"}`}>{option.label}</button>)}
           </div>
         </div>
         {chartData.length > 0 ? (
@@ -1359,8 +1370,8 @@ export default function Analytics() {
               <AreaChart data={chartData} margin={{ top: 44, right: 12, left: 4, bottom: 6 }}>
                 <defs>
                   <linearGradient id="analyticsVisitorFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6C63FF" stopOpacity={0.34} />
-                    <stop offset="95%" stopColor="#6C63FF" stopOpacity={0.03} />
+                    <stop offset="5%" stopColor="#193364" stopOpacity={0.34} />
+                    <stop offset="95%" stopColor="#193364" stopOpacity={0.03} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={true} horizontal={true} />
@@ -1371,10 +1382,10 @@ export default function Analytics() {
               <Area
                 type="monotone"
                 dataKey="visitors"
-                stroke="#6C63FF"
+                stroke="#193364"
                 fill="url(#analyticsVisitorFill)"
                 fillOpacity={0.28}
-                dot={{ r: 3, strokeWidth: 1, fill: "#6C63FF" }}
+                dot={{ r: 3, strokeWidth: 1, fill: "#193364" }}
                 activeDot={{ r: 5 }}
                 name="Visitors"
               />
@@ -1427,10 +1438,10 @@ export default function Analytics() {
         </div>
         </div>
       </div>
-      {renderRelatedAiFindings(["dayTourVisitors", "overnightGuestCheckIns", "seasonality"])}
+      {renderRelatedAiFindings(analysisPattern === "seasonal-peak" ? ["seasonality"] : analysisPattern === "unusual-decline" ? ["dayTourVisitors", "overnightGuestCheckIns"] : ["dayTourVisitors", "overnightGuestCheckIns", "seasonality"])}
       </div>
 
-      <div id="analytics-origins" className="analytics-viewport-section analytics-origins-section analytics-neumorphic-section overflow-hidden rounded-[2rem] p-4 sm:p-5 lg:p-6">
+      <div id="analytics-origins" className="analytics-viewport-section analytics-origins-section analytics-neumorphic-section rounded-[2rem] p-4 sm:p-5 lg:p-6">
         <div className="border-b border-gray-200 pb-3">
           <div className="flex items-start gap-3">
             <span className="analytics-title-icon"><Globe2 aria-hidden="true" /></span>
@@ -1439,7 +1450,7 @@ export default function Analytics() {
               <p className="mt-1 text-xs text-gray-500">Known-origin share excludes unknown origins; growth compares the selected period with its configured comparable period.</p>
             </div>
           </div>
-          <div className={`analytics-origins-filterbar period-${analyticsPeriod.type} mt-3`} role="group" aria-label="Visitor origins filters">
+          <div className={`analytics-origins-filterbar period-${originPeriod.type} mt-3`} role="group" aria-label="Visitor origins filters">
             {panelFilter("Visitor origins filters", "origins")}
             <label htmlFor="analytics-origin-type" className="analytics-origin-type-label">Origin type</label>
             <select id="analytics-origin-type" value={originScopeFilter} onChange={(event) => { setOriginScopeFilter(event.target.value as OriginScope | "ALL"); setOriginPage(0); }} className="analytics-origin-type-select min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
@@ -1450,7 +1461,7 @@ export default function Analytics() {
         </div>
         <div className="analytics-origin-kpis mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <div className="analytics-mini-card"><span className="analytics-kpi-icon"><Users aria-hidden="true" /></span><div><p>Total visitors (current)</p><strong>{data.originSummary.currentTotalVisitors.toLocaleString()}</strong><span>Selected period</span></div></div>
-          <div className="analytics-mini-card is-positive"><span className="analytics-kpi-icon"><TrendingUp aria-hidden="true" /></span><div><p>Visitor change (absolute)</p><strong className={data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "text-emerald-700" : "text-red-700"}>{data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "+" : ""}{(data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors).toLocaleString()}</strong><span>Compared with {data.comparisonLabel}</span></div></div>
+          <div className="analytics-mini-card is-positive"><span className="analytics-kpi-icon"><TrendingUp aria-hidden="true" /></span><div><p>Visitor change (absolute)</p><strong className={data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "text-emerald-700" : "text-red-700"}>{data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "+" : ""}{(data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors).toLocaleString()}</strong><span>Compared with {data.originComparisonLabel}</span></div></div>
           <div className="analytics-mini-card"><span className="analytics-kpi-icon"><Globe2 aria-hidden="true" /></span><div><p>Top origin</p><strong>{filteredOriginRows[0]?.origin || "N/A"}</strong><span>{filteredOriginRows[0] ? `${filteredOriginRows[0].marketShare.toFixed(1)}% share` : "No origin data"}</span></div></div>
           <div className="analytics-mini-card is-international"><span className="analytics-kpi-icon"><Plane aria-hidden="true" /></span><div><p>International share</p><strong>{data.originSummary.currentKnownVisitors > 0 ? `${((filteredOriginRows.filter((row) => row.scope === "International").reduce((sum, row) => sum + row.currentVisitors, 0) / data.originSummary.currentKnownVisitors) * 100).toFixed(1)}%` : "N/A"}</strong><span>Known-origin visitors</span></div></div>
         </div>
@@ -1484,7 +1495,7 @@ export default function Analytics() {
       </div>
 
       <div className="analytics-viewport-section analytics-performance-viewport">
-        <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activeEvidenceRange.startDate} to ${activeEvidenceRange.endDate}`} comparisonLabel={data.comparisonLabel} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} establishments={availableEstablishments} />
+        <EstablishmentPerformanceDashboard periods={data.performancePeriods} activePeriodKey={activePerformanceKey} activePeriodLabel={`${activePerformanceRange.startDate} to ${activePerformanceRange.endDate}`} comparisonLabel={getComparisonLabel(performancePeriod, String(performancePeriod.year - 1))} performanceScores={data.performanceScores} comparisonEvidence={data.performanceComparisonEvidence} establishments={availableEstablishments} period={performancePeriod} availableYears={availableYears} onPeriodChange={setPerformancePeriod} />
       </div>
 
     </div>

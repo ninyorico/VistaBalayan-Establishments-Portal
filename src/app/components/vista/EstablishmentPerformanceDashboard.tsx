@@ -6,6 +6,7 @@ import type { PerformanceScoreRow } from "../../../lib/establishmentPerformanceS
 import type { ReportingMode } from "../../../lib/establishmentReportForms";
 import { getEstablishmentReportingMode } from "../../../lib/establishmentReportForms";
 import { useDominantAxisTableScroll } from "../../../hooks/useDominantAxisTableScroll";
+import { getReportWeekLabel, monthNames, type ReportPeriodSelection, type ReportPeriodType } from "../../../lib/reportPeriod";
 import PerformanceDecisionSupport, { type PerformanceComparisonEvidence } from "./PerformanceDecisionSupport";
 
 type Category = "daytour" | "overnight";
@@ -26,19 +27,24 @@ type Props = {
   performanceScores?: PerformanceScoreRow[];
   comparisonEvidence?: PerformanceComparisonEvidence[];
   establishments?: { id: string; name: string; type?: string | null; reporting_mode?: ReportingMode | null; status?: string | null }[];
+  period: ReportPeriodSelection;
+  availableYears: number[];
+  onPeriodChange: (period: ReportPeriodSelection) => void;
 };
 
 const categoryLabels: Record<Category, string> = { daytour: "Day Tour", overnight: "Accommodation" };
 const classificationLabels: Record<PerformanceClassification, string> = {
   HIGH: "High Volume", MODERATE: "Moderate Volume", LOW: "Low Volume", INSUFFICIENT_DATA: "Insufficient Data",
 };
-export default function EstablishmentPerformanceDashboard({ periods, activePeriodKey, activePeriodLabel, comparisonLabel, performanceScores = [], comparisonEvidence = [], establishments = [] }: Props) {
+export default function EstablishmentPerformanceDashboard({ periods, activePeriodKey, activePeriodLabel, comparisonLabel, performanceScores = [], comparisonEvidence = [], establishments = [], period, availableYears, onPeriodChange }: Props) {
   const [category, setCategory] = useState<Category>("daytour");
   const [query, setQuery] = useState("");
   const [eligibilityFilter, setEligibilityFilter] = useState<"ALL" | "ELIGIBLE" | "WITHHELD">("ALL");
   const [selectedScopeIds, setSelectedScopeIds] = useState<string[]>([]);
   const [page, setPage] = useState(0);
   const { horizontalRef } = useDominantAxisTableScroll();
+  const years = [...new Set([...availableYears, period.year])].sort((a, b) => b - a);
+  const updatePeriod = (next: ReportPeriodSelection) => { setPage(0); onPeriodChange(next); };
 
   const categoryEstablishments = establishments
     .filter((establishment) => establishment.status === "active" && (getEstablishmentReportingMode(establishment) === (category === "daytour" ? "visitor" : "accommodation") || getEstablishmentReportingMode(establishment) === "both"))
@@ -75,9 +81,13 @@ export default function EstablishmentPerformanceDashboard({ periods, activePerio
         </div>
       </div>
 
-      <div className="analytics-performance-filterbar" aria-label="Performance dashboard filters">
-        <label><span>Reporting period</span><select value="Yearly" disabled aria-label="Reporting period"><option>Yearly</option></select></label>
-        <label><span>Year</span><select value={activePeriodKey.slice(0, 4)} disabled aria-label="Reporting year"><option>{activePeriodKey.slice(0, 4)}</option></select></label>
+      <div className={`analytics-performance-filterbar period-${period.type}`} role="group" aria-label="Performance dashboard filters">
+        <label><span>Reporting period</span><select value={period.type} onChange={(event) => updatePeriod({ ...period, type: event.target.value as ReportPeriodType })} aria-label="Performance reporting period"><option value="year">Yearly</option><option value="month">Monthly</option><option value="quarter">Quarterly</option><option value="week">Weekly</option><option value="custom">Custom range</option></select></label>
+        <label><span>Year</span><select value={period.year} onChange={(event) => updatePeriod({ ...period, year: Number(event.target.value) })} aria-label="Performance reporting year">{years.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
+        {period.type === "month" && <label><span>Month</span><select value={period.month} onChange={(event) => updatePeriod({ ...period, month: Number(event.target.value) })} aria-label="Performance reporting month">{monthNames.map((month, index) => <option key={month} value={index}>{month}</option>)}</select></label>}
+        {period.type === "quarter" && <label><span>Quarter</span><select value={period.quarter} onChange={(event) => updatePeriod({ ...period, quarter: Number(event.target.value) })} aria-label="Performance reporting quarter">{[1, 2, 3, 4].map((quarter) => <option key={quarter} value={quarter}>Q{quarter}</option>)}</select></label>}
+        {period.type === "week" && <label><span>Week</span><select value={period.week} onChange={(event) => updatePeriod({ ...period, week: Number(event.target.value) })} aria-label="Performance reporting week">{Array.from({ length: 53 }, (_, index) => index + 1).map((week) => <option key={week} value={week}>{getReportWeekLabel(period.year, week)}</option>)}</select></label>}
+        {period.type === "custom" && <><label><span>From</span><input type="date" value={period.startDate || ""} onChange={(event) => updatePeriod({ ...period, startDate: event.target.value })} aria-label="Performance start date" /></label><label><span>To</span><input type="date" value={period.endDate || ""} onChange={(event) => updatePeriod({ ...period, endDate: event.target.value })} aria-label="Performance end date" /></label></>}
         <label className="analytics-performance-scope"><span>Establishment</span><details className="group relative">
           <summary>{selectedScopeIds.length === 0 ? "All establishments" : `${selectedScopeIds.length} selected`} <span aria-hidden="true">▾</span></summary>
           <div className="analytics-scope-menu">

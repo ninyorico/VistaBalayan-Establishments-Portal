@@ -936,7 +936,8 @@ input {
    while charts and desktop tables remain fully visible inside each module. */
 .analytics-page {
   min-width: 0;
-  overflow-x: clip;
+  /* Let raised card shadows extend into the page gutter. Tables keep their own scrolling. */
+  overflow-x: visible;
 }
 
 .analytics-page .analytics-viewport-section {
@@ -1005,7 +1006,7 @@ input {
   width: 1.65rem;
   height: 1.65rem;
   place-items: center;
-  border: 1px solid #6C63FF;
+  border: 1px solid #193364;
   border-radius: 999px;
   color: #193364;
   font-weight: 800;
@@ -1393,7 +1394,7 @@ input {
   --analytics-surface: var(--light-gray-bg);
   --analytics-text: var(--text-dark-navy);
   --analytics-muted: var(--text-secondary);
-  --analytics-violet: var(--soft-purple);
+  --analytics-brand: #193364;
   --analytics-teal: var(--success-green);
   --analytics-gold: var(--warning-orange);
   --analytics-danger: var(--danger-red);
@@ -1458,7 +1459,7 @@ input {
   flex: 0 0 auto;
   place-items: center;
   border-radius: .7rem;
-  color: var(--analytics-violet) !important;
+  color: var(--analytics-brand) !important;
   background: var(--analytics-surface);
   box-shadow: var(--analytics-inset);
 }
@@ -1476,7 +1477,7 @@ input {
 
 .analytics-page .analytics-mini-card.is-international .analytics-kpi-icon,
 .analytics-page .analytics-indicator-card.is-violet .analytics-indicator-icon {
-  color: var(--analytics-violet) !important;
+  color: var(--analytics-brand) !important;
 }
 
 .analytics-page .analytics-indicator-card.is-gold .analytics-indicator-icon {
@@ -1484,7 +1485,7 @@ input {
 }
 
 .analytics-page .analytics-indicator-card.is-blue .analytics-indicator-icon {
-  color: var(--analytics-violet) !important;
+  color: var(--analytics-brand) !important;
 }
 
 .analytics-page .analytics-indicator-track {
@@ -1502,11 +1503,11 @@ input {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--analytics-violet);
+  background: var(--analytics-brand);
 }
 
 .analytics-page .analytics-indicator-card.is-teal .analytics-indicator-track i { background: var(--analytics-teal); }
-.analytics-page .analytics-indicator-card.is-violet .analytics-indicator-track i { background: var(--analytics-violet); }
+.analytics-page .analytics-indicator-card.is-violet .analytics-indicator-track i { background: var(--analytics-brand); }
 .analytics-page .analytics-indicator-card.is-gold .analytics-indicator-track i { background: var(--analytics-gold); }
 
 .analytics-page .analytics-service-tabs {
@@ -1521,7 +1522,7 @@ input {
 }
 
 .analytics-page .analytics-service-tabs button.is-active {
-  background: var(--analytics-violet);
+  background: var(--analytics-brand);
   color: white;
   box-shadow: var(--analytics-raised-small);
 }
@@ -1551,7 +1552,7 @@ input {
 
 .analytics-page .analytics-rank-badge,
 .analytics-page .analytics-origin-rank {
-  border-color: var(--analytics-violet);
+  border-color: var(--analytics-brand);
   background: var(--analytics-surface);
   color: var(--analytics-text);
   box-shadow: var(--analytics-raised-small);
@@ -1649,7 +1650,7 @@ input {
 .analytics-page .analytics-ai-view-detail {
   display: inline-block;
   margin-top: .15rem;
-  color: var(--analytics-violet) !important;
+  color: var(--analytics-brand) !important;
 }
 
 .analytics-page .analytics-ai-finding-card[data-ai-detail="expanded"] {
@@ -1662,7 +1663,7 @@ input {
   box-shadow: var(--analytics-inset);
 }
 
-.analytics-page .analytics-decision-block.is-finding { color: var(--analytics-violet); }
+.analytics-page .analytics-decision-block.is-finding { color: var(--analytics-brand); }
 .analytics-page .analytics-decision-block.is-action { color: var(--analytics-teal); }
 
 @media (min-width: 900px) {
@@ -2141,9 +2142,9 @@ input {
 }
 
 .analytics-page [aria-label="Tourism pattern filter"] button[aria-pressed="true"] {
-  background: var(--analytics-violet) !important;
+  background: var(--analytics-brand) !important;
   color: white !important;
-  box-shadow: inset 3px 3px 6px rgba(54,49,160,.34), inset -3px -3px 6px rgba(255,255,255,.18) !important;
+  box-shadow: inset 3px 3px 6px rgba(25,51,100,.34), inset -3px -3px 6px rgba(255,255,255,.18) !important;
 }
 
 .analytics-page .analytics-origin-kpis .analytics-mini-card strong {
@@ -2219,7 +2220,7 @@ input {
 .analytics-page .analytics-overview-kpi-heading svg {
   width: 1rem;
   height: 1rem;
-  color: var(--analytics-violet);
+  color: var(--analytics-brand);
 }
 
 .analytics-page .analytics-overview-kpi strong {
@@ -2252,7 +2253,7 @@ input {
 
 .analytics-page .analytics-overview-kpi.is-origin p,
 .analytics-page .analytics-overview-kpi.is-origin .analytics-overview-kpi-heading svg {
-  color: var(--analytics-violet);
+  color: var(--analytics-brand);
 }
 
 .analytics-page .analytics-overview-kpi.is-negative p,
@@ -2345,7 +2346,7 @@ input {
 .analytics-page .analytics-performance-filterbar :is(select, summary):focus-visible,
 .analytics-page .analytics-ranking-tools :is(select, input):focus-visible,
 .analytics-page .analytics-service-tabs button:focus-visible {
-  outline: 2px solid var(--analytics-violet);
+  outline: 2px solid var(--analytics-brand);
   outline-offset: 2px;
 }
 .analytics-page .analytics-performance-scope details { min-width: 0; }
@@ -2423,7 +2424,7 @@ input {
 }
 .analytics-page .analytics-origins-filterbar :is(select, input):focus-visible,
 .analytics-page .analytics-origin-reset:focus-visible {
-  outline: 2px solid var(--analytics-violet);
+  outline: 2px solid var(--analytics-brand);
   outline-offset: 2px;
 }
 .analytics-page .analytics-origin-reset {
@@ -2638,7 +2639,7 @@ input {
    Color treatment is scoped here; existing card geometry stays unchanged. */
 .analytics-page .analytics-title-icon,
 .analytics-page .analytics-section-kicker,
-.analytics-page .analytics-card-title > svg { color: var(--analytics-violet); }
+.analytics-page .analytics-card-title > svg { color: var(--analytics-brand); }
 .analytics-page .analytics-performance-heading h3,
 .analytics-page .analytics-ranking-header h4,
 .analytics-page .analytics-ranking-shell td strong,
@@ -2661,8 +2662,8 @@ input {
   box-shadow: var(--analytics-raised-small);
 }
 .analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] button[aria-pressed="true"] {
-  border-color: var(--analytics-violet);
-  background: var(--analytics-violet) !important;
+  border-color: var(--analytics-brand);
+  background: var(--analytics-brand) !important;
   box-shadow: var(--analytics-inset) !important;
 }
 .analytics-page .analytics-refresh-status {
@@ -2679,10 +2680,10 @@ input {
 .analytics-page .analytics-score-value { color: #0E5A72; }
 .analytics-page .analytics-score-value { background: rgba(56,178,172,.12); }
 .analytics-page .analytics-decision-support .text-violet-800,
-.analytics-page .analytics-decision-block.is-finding > p:first-child { color: var(--analytics-violet) !important; }
+.analytics-page .analytics-decision-block.is-finding > p:first-child { color: var(--analytics-brand) !important; }
 .analytics-page .analytics-decision-block.is-action > p:first-child { color: #0E5A72 !important; }
 .analytics-page .analytics-decision-support > div:first-child > button {
-  background: var(--analytics-violet);
+  background: var(--analytics-brand);
 }
 .analytics-page .analytics-decision-support > div:nth-child(2) > div:first-child,
 .analytics-page .analytics-decision-support > div:nth-child(2) > div > div:first-child,
@@ -2691,8 +2692,8 @@ input {
 }
 .analytics-page .analytics-ai-panel [class~="bg-sky-50"],
 .analytics-page .analytics-ai-panel [class~="bg-sky-50/70"] {
-  background-color: rgba(108,99,255,.10) !important;
+  background-color: rgba(25,51,100,.10) !important;
 }
 .analytics-page .analytics-ai-panel [class~="text-sky-700"],
-.analytics-page .analytics-ai-panel [class~="text-sky-600"] { color: var(--analytics-violet) !important; }
-.analytics-page .analytics-ai-panel [class~="border-sky-200"] { border-color: rgba(108,99,255,.25) !important; }
+.analytics-page .analytics-ai-panel [class~="text-sky-600"] { color: var(--analytics-brand) !important; }
+.analytics-page .analytics-ai-panel [class~="border-sky-200"] { border-color: rgba(25,51,100,.25) !important; }
