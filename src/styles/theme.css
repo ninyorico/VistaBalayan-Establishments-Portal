@@ -1889,10 +1889,11 @@ input {
   }
 
   .analytics-page .analytics-trends-layout > .analytics-ai-panel {
+    display: flex;
+    flex-direction: column;
     isolation: isolate;
     margin: 0 !important;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden;
     overscroll-behavior: contain;
     border-radius: 1.65rem;
     padding: .8rem !important;
@@ -1903,13 +1904,26 @@ input {
   }
 
   .analytics-page .analytics-trends-layout .analytics-ai-sticky-header {
-    position: static !important;
-    z-index: auto;
+    position: sticky !important;
+    top: 0;
+    z-index: 20;
+    flex: 0 0 auto;
     margin: 0 0 .65rem !important;
     padding: 0 0 .65rem !important;
-    background: var(--analytics-surface);
+    background: var(--analytics-surface) !important;
     box-shadow: none;
     backdrop-filter: none;
+  }
+
+  .analytics-page .analytics-trends-layout .analytics-ai-scroll-body {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: .15rem;
+    overscroll-behavior: contain;
+    scrollbar-color: #B9CCE2 transparent;
+    scrollbar-width: thin;
   }
 
   .analytics-page .analytics-trends-layout .analytics-ai-sticky-header h4 {

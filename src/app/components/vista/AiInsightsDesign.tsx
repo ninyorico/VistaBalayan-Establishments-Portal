@@ -61,6 +61,7 @@ interface AiAnomalyCardProps {
   className?: string;
   onSelect?: () => void;
   selected?: boolean;
+  hideEvidence?: boolean;
 }
 
 interface AiRecommendationCardProps {
@@ -300,7 +301,7 @@ export function AiAnomalyCard(anomaly: AiAnomalyCardProps) {
             <AiFormattedText text={formatAnomalyDescription(anomaly)} />
           </p>
           {isSummary && <span className="analytics-ai-view-detail text-xs font-semibold text-[#6C63FF]">View evidence and recommended actions</span>}
-          {!isSummary && formatEvidence(anomaly.input_snapshot) && (
+          {!isSummary && !anomaly.hideEvidence && formatEvidence(anomaly.input_snapshot) && (
             <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3 text-sm leading-6 text-slate-600">
               <span className="font-semibold text-slate-800">Verified Evidence:</span>{" "}
               {formatEvidence(anomaly.input_snapshot)}

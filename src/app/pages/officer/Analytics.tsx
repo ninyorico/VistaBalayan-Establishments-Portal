@@ -1249,7 +1249,6 @@ export default function Analytics() {
         <div className="analytics-ai-sticky-header mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-semibold text-slate-900">Related AI findings and recommendations</h4>
-            {selectedFindingId && <p className="mt-1 text-xs text-slate-500">AI analysis for the selected finding, including evidence and recommended actions.</p>}
           </div>
           <div className="flex items-center gap-2">
             {selectedFindingId && <button type="button" onClick={() => setSelectedFindingId(null)} className="rounded-full border border-[#BED9FB] px-3 py-2 text-xs font-semibold text-[#193364]">× Exit details</button>}
@@ -1259,6 +1258,7 @@ export default function Analytics() {
             </button>
           </div>
         </div>
+        <div className="analytics-ai-scroll-body">
         {aiRefreshError && <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{aiRefreshError}</p>}
         {totalFindings === 0 && !aiRefreshError && <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">No evidence-matched finding is available for this chart yet. Refresh AI analysis to generate current metric-specific guidance.</p>}
         {totalFindings > 0 && (
@@ -1268,12 +1268,13 @@ export default function Analytics() {
                 const matchingInsight = recommendationAssignments.assignments.get(anomaly.id);
                 const fallback = evidenceAwareFallbackDecisionSupport(anomaly);
                 const trustedCachedInsight = matchingInsight && isEvidenceBoundRecommendation(matchingInsight.recommended_action, String(anomaly.input_snapshot?.metric || "") as any) ? matchingInsight : null;
-                return <AiAnomalyCard key={anomaly.id} {...anomaly} onSelect={() => setSelectedFindingId(anomaly.id)} selected={selectedFindingId === anomaly.id} aiRecommendation={fallback?.recommended_actions?.[0]?.action_description || trustedCachedInsight?.recommended_action || null} decisionSupport={fallback || (trustedCachedInsight?.input_snapshot?.decision_support as AiDecisionSupport | undefined)} showRecommendationUnavailable={!fallback && !trustedCachedInsight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />;
+                return <AiAnomalyCard key={anomaly.id} {...anomaly} onSelect={() => setSelectedFindingId(anomaly.id)} selected={selectedFindingId === anomaly.id} hideEvidence aiRecommendation={fallback?.recommended_actions?.[0]?.action_description || trustedCachedInsight?.recommended_action || null} decisionSupport={fallback || (trustedCachedInsight?.input_snapshot?.decision_support as AiDecisionSupport | undefined)} showRecommendationUnavailable={!fallback && !trustedCachedInsight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />;
               })}
               {visibleStandalone.map((insight) => <AiRecommendationCard key={insight.id} {...insight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />)}
             </div>
           </>
         )}
+        </div>
       </aside>
     );
   };
