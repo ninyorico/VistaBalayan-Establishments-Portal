@@ -2091,6 +2091,88 @@ input {
   flex: 1 1 13.5rem;
 }
 
+.analytics-page .analytics-trend-filter-box {
+  border: 1px solid #B8D4FB;
+  border-radius: .8rem;
+  padding: .65rem .75rem;
+  background: rgba(239,246,255,.58);
+}
+
+.analytics-page .analytics-panel-filter.is-trends {
+  display: grid !important;
+  grid-template-areas:
+    "scope-label compare-label period-label selection-label"
+    "scope-control compare-control period-filter period-filter";
+  grid-template-columns: minmax(9rem, 1.35fr) minmax(5.5rem, .8fr) minmax(5.5rem, 1fr) minmax(5rem, .75fr);
+  gap: .35rem .75rem !important;
+  align-items: end;
+}
+
+.analytics-page .analytics-panel-filter.is-trends > p:nth-of-type(1) { grid-area: scope-label; }
+.analytics-page .analytics-panel-filter.is-trends > details { grid-area: scope-control; }
+.analytics-page .analytics-panel-filter.is-trends > p:nth-of-type(2) { grid-area: compare-label; }
+.analytics-page .analytics-panel-filter.is-trends > select { grid-area: compare-control; }
+.analytics-page .analytics-panel-filter.is-trends > p:nth-of-type(3) { grid-area: period-label; }
+.analytics-page .analytics-panel-filter.is-trends > .analytics-period-selection-label { grid-area: selection-label; }
+.analytics-page .analytics-panel-filter.is-trends > .analytics-period-filter { grid-area: period-filter; }
+
+.analytics-page .analytics-panel-filter.is-trends > p {
+  color: var(--analytics-text);
+  font-size: .58rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-align: left;
+}
+
+.analytics-page .analytics-panel-filter.is-trends > details {
+  width: 100%;
+  max-width: none;
+}
+
+.analytics-page .analytics-panel-filter.is-trends .analytics-period-filter {
+  display: grid;
+  width: 100% !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: .75rem;
+}
+
+.analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.period-quarter,
+.analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.period-week,
+.analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.period-custom {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.analytics-page .analytics-panel-filter.is-trends summary,
+.analytics-page .analytics-panel-filter.is-trends select,
+.analytics-page .analytics-panel-filter.is-trends input {
+  min-height: 2.15rem;
+  border: 1px solid #B8D4FB !important;
+  border-radius: .55rem;
+  background: #F8FAFC !important;
+  box-shadow: 2px 2px 5px rgba(163,177,198,.36), -2px -2px 5px rgba(255,255,255,.74) !important;
+  color: var(--analytics-text);
+  font-size: .7rem;
+  font-weight: 700;
+}
+
+.analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] {
+  align-items: center;
+}
+
+.analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] button {
+  min-height: 2rem;
+  border: 1px solid #B8D4FB;
+  padding: .4rem .8rem;
+  background: #F8FAFC;
+  box-shadow: none;
+}
+
+.analytics-page .analytics-chart-controls [aria-label="Tourism pattern filter"] button[aria-pressed="true"] {
+  border-color: #0863E9;
+  background: #0863E9 !important;
+  box-shadow: 0 5px 10px rgba(8,99,233,.22) !important;
+}
+
 .analytics-page .analytics-chart-callout text {
   font-family: inherit;
 }
@@ -2117,5 +2199,35 @@ input {
   .analytics-page .analytics-panel-filter > select {
     width: 100%;
     flex-basis: auto;
+  }
+
+  .analytics-page .analytics-panel-filter.is-trends {
+    grid-template-areas:
+      "scope-label compare-label"
+      "scope-control compare-control"
+      "period-label selection-label"
+      "period-filter period-filter";
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .analytics-page .analytics-panel-filter.is-trends {
+    grid-template-areas:
+      "scope-label"
+      "scope-control"
+      "compare-label"
+      "compare-control"
+      "period-label"
+      "selection-label"
+      "period-filter";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .analytics-page .analytics-panel-filter.is-trends .analytics-period-filter,
+  .analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.period-quarter,
+  .analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.period-week,
+  .analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.period-custom {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 }

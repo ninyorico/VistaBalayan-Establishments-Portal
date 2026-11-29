@@ -947,8 +947,17 @@ export default function Analytics() {
     const ids = section === "origins" ? originEstablishmentIds : selectedEstablishmentIds;
     const setIds = section === "origins" ? setOriginEstablishmentIds : setSelectedEstablishmentIds;
     const scopeLabel = ids.length === 0 ? "All establishments" : `${ids.length} establishment${ids.length === 1 ? "" : "s"} selected`;
+    const periodSelectionLabel = analyticsPeriod.type === "year"
+      ? "Year"
+      : analyticsPeriod.type === "month"
+        ? "Month"
+        : analyticsPeriod.type === "quarter"
+          ? "Year / quarter"
+          : analyticsPeriod.type === "week"
+            ? "Year / week"
+            : "Date range";
     return (
-      <div className="analytics-panel-filter flex w-full min-w-0 flex-col items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-2">
+      <div className={`analytics-panel-filter ${section === "trends" ? "is-trends" : ""} flex w-full min-w-0 flex-col items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start sm:gap-2`}>
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">Scope</p>
         <details className="group relative w-full sm:w-64">
           <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-700 shadow-sm [&::-webkit-details-marker]:hidden">
@@ -964,7 +973,8 @@ export default function Analytics() {
           {analyticsYears.map((year) => <option key={year} value={year}>{year}</option>)}
         </select>
         <p className="shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-right">{label}</p>
-        <ReportPeriodFilter value={analyticsPeriod} availableYears={analyticsYears.map(Number)} onChange={setAnalyticsPeriod} className="analytics-period-filter w-full sm:w-auto" />
+        {section === "trends" && <p className="analytics-period-selection-label shrink-0 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{periodSelectionLabel}</p>}
+        <ReportPeriodFilter value={analyticsPeriod} availableYears={analyticsYears.map(Number)} onChange={setAnalyticsPeriod} className={`analytics-period-filter period-${analyticsPeriod.type} w-full sm:w-auto`} />
       </div>
     );
   };
@@ -1328,11 +1338,11 @@ export default function Analytics() {
         </div>
         <div className="analytics-trends-grid mt-4">
         <div className="analytics-chart-column min-w-0">
-        <div className="analytics-inset rounded-2xl p-3" aria-label="Tourism pattern chart filter">
-          <div className="mb-3 flex flex-wrap items-center justify-start gap-2">
-            {panelFilter("Filter this chart")}
+        <div className="analytics-chart-controls" aria-label="Tourism pattern chart filter">
+          <div className="analytics-trend-filter-box">
+            {panelFilter("Period")}
           </div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="analytics-pattern-heading mb-2 mt-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Show pattern on this chart</p>
             <button type="button" onClick={() => setAnalysisPattern("all")} className="text-xs font-semibold text-[#193364] underline underline-offset-2">Reset chart filter</button>
           </div>
