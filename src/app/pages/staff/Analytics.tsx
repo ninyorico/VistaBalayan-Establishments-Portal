@@ -92,7 +92,7 @@ type AnalyticsMetric = { label: string; value: ReactNode; helper: string; icon: 
 const MetricGrid = ({ metrics }: { metrics: AnalyticsMetric[] }) => {
   const alignValues = metrics.length >= 6;
   const compactCombined = metrics.length >= 7;
-  const desktopColumns = metrics.length >= 7 ? "lg:grid-cols-7" : metrics.length === 6 ? "lg:grid-cols-6" : metrics.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4";
+  const desktopColumns = metrics.length >= 7 ? "lg:grid-cols-4 xl:grid-cols-7" : metrics.length === 6 ? "lg:grid-cols-6" : metrics.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4";
 
   return (
     <div className={`grid grid-cols-2 gap-3 ${desktopColumns}`}>
@@ -101,7 +101,7 @@ const MetricGrid = ({ metrics }: { metrics: AnalyticsMetric[] }) => {
           <div className="relative flex h-full items-start gap-3 sm:gap-4">
             <div className="flex min-w-0 flex-1 flex-col">
               <p className={`font-medium leading-4 text-[#5D6F73] ${alignValues ? `min-h-16 text-[11px] sm:text-xs ${compactCombined ? "lg:min-h-10" : ""}` : "min-h-8 text-[11px] sm:text-sm"}`}>{metric.label}</p>
-              <p className={`mt-2 flex items-start break-words font-semibold leading-tight tracking-[-0.035em] text-[#0B2530] tabular-nums ${alignValues ? `h-14 text-xl sm:h-16 sm:text-2xl ${compactCombined ? "lg:h-10" : ""}` : "h-16 text-2xl sm:text-3xl"}`}>{metric.value}</p>
+              <p className={`mt-2 flex items-start break-words font-semibold leading-tight tracking-[-0.035em] text-[#0B2530] tabular-nums ${alignValues ? (compactCombined ? "h-14 text-[22px] sm:h-16 sm:text-[22px] lg:h-12 lg:leading-none" : "h-14 text-xl sm:h-16 sm:text-2xl") : "h-16 text-2xl sm:text-3xl"}`}>{metric.value}</p>
               <p className="mt-1 text-[10px] leading-5 text-[#5D6F73] sm:text-xs">{metric.helper}</p>
             </div>
           </div>
@@ -411,7 +411,7 @@ export default function Analytics() {
   const visitorTotal = visitorYearReports.reduce((sum, report) => sum + toNumber(report.total_guests), 0);
   const currentYearDemographicTotal = currentYearMale + currentYearFemale;
   const demographicValue: ReactNode = latestVisitorMonth && latestVisitorMonth.male + latestVisitorMonth.female > 0
-    ? <span aria-label={`${latestVisitorMonth.male.toLocaleString()} Male / ${latestVisitorMonth.female.toLocaleString()} Female`} className="block whitespace-normal text-sm leading-tight sm:text-base lg:text-[clamp(0.75rem,1vw,1rem)]">{latestVisitorMonth.male.toLocaleString()} M / {latestVisitorMonth.female.toLocaleString()} F</span>
+    ? <span aria-label={`${latestVisitorMonth.male.toLocaleString()} Male / ${latestVisitorMonth.female.toLocaleString()} Female`} className="block whitespace-normal">{latestVisitorMonth.male.toLocaleString()} M / {latestVisitorMonth.female.toLocaleString()} F</span>
     : "No data";
   const combinedAverage = latestCommonVisitorMonth && latestCommonAccommodationMonth
     ? (latestCommonVisitorMonth.visitors + latestCommonAccommodationMonth.checkIns) / (latestCommonVisitorMonth.reportCount + latestCommonAccommodationMonth.reportCount)
