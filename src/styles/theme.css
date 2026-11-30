@@ -2475,18 +2475,18 @@ input {
 .analytics-page .analytics-panel-filter.is-trends {
   display: grid !important;
   grid-template-areas:
-    "scope-label compare-label period-label selection-label"
-    "scope-control compare-control period-filter period-filter";
-  grid-template-columns: minmax(9rem, 1.35fr) minmax(5.5rem, .8fr) minmax(5.5rem, 1fr) minmax(5rem, .75fr);
+    "scope-label period-label selection-label compare-label"
+    "scope-control period-filter period-filter compare-control";
+  grid-template-columns: minmax(9rem, 1.35fr) minmax(5.5rem, 1fr) minmax(5rem, .75fr) minmax(5.5rem, .8fr);
   gap: .35rem .75rem !important;
   align-items: end;
 }
 
 .analytics-page .analytics-panel-filter.is-trends > p:nth-of-type(1) { grid-area: scope-label; }
 .analytics-page .analytics-panel-filter.is-trends > details { grid-area: scope-control; }
-.analytics-page .analytics-panel-filter.is-trends > p:nth-of-type(2) { grid-area: compare-label; }
-.analytics-page .analytics-panel-filter.is-trends > select { grid-area: compare-control; }
-.analytics-page .analytics-panel-filter.is-trends > p:nth-of-type(3) { grid-area: period-label; }
+.analytics-page .analytics-panel-filter.is-trends > p:nth-of-type(2) { grid-area: period-label; }
+.analytics-page .analytics-panel-filter.is-trends > .analytics-compare-label { grid-area: compare-label; }
+.analytics-page .analytics-panel-filter.is-trends > .analytics-compare-year { grid-area: compare-control; }
 .analytics-page .analytics-panel-filter.is-trends > .analytics-period-selection-label { grid-area: selection-label; }
 .analytics-page .analytics-panel-filter.is-trends > .analytics-period-filter { grid-area: period-filter; }
 
@@ -2514,21 +2514,6 @@ input {
 .analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.period-week,
 .analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.period-custom {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-}
-.analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.is-comparing {
-  grid-template-columns: minmax(6.5rem, .75fr) minmax(0, 2fr) !important;
-}
-.analytics-page .analytics-panel-filter.is-trends .analytics-comparison-controls {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .35rem;
-}
-.analytics-page .analytics-panel-filter.is-trends .analytics-comparison-controls:has(select:nth-of-type(3)) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-@media (max-width: 560px) {
-  .analytics-page .analytics-panel-filter.is-trends .analytics-period-filter.is-comparing {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
 }
 
 .analytics-page .analytics-panel-filter.is-trends summary,
@@ -2601,11 +2586,13 @@ input {
 
   .analytics-page .analytics-panel-filter.is-trends {
     grid-template-areas:
-      "scope-label compare-label"
-      "scope-control compare-control"
+      "scope-label scope-label"
+      "scope-control scope-control"
       "period-label selection-label"
-      "period-filter period-filter";
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr);
+      "period-filter period-filter"
+      "compare-label compare-label"
+      "compare-control compare-control";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2614,11 +2601,11 @@ input {
     grid-template-areas:
       "scope-label"
       "scope-control"
-      "compare-label"
-      "compare-control"
       "period-label"
       "selection-label"
-      "period-filter";
+      "period-filter"
+      "compare-label"
+      "compare-control";
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -2730,7 +2717,7 @@ input {
   outline-offset: 3px;
 }
 
-/* Equal track widths align both seven-column tables without resizing cards. */
+/* Fixed tracks keep seven-column tables aligned without resizing cards. */
 .analytics-page .analytics-ranking-shell table {
   table-layout: fixed;
   min-width: 56rem;

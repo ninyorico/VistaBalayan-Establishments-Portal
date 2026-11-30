@@ -30,7 +30,7 @@ describe("performance loading boundary", () => {
     expect(skeleton).toBeGreaterThan(tableStart);
     expect(skeleton).toBeLessThan(html.indexOf('</table>', tableStart) + 150);
   });
-  it("shows every ranked row in a scrollable, evenly divided table without pagination", () => {
+  it("shows every ranked row with the name beside a narrow rank column without pagination", () => {
     const rows = Array.from({ length: 12 }, (_, index) => ({ id: `id-${index}`, name: `Resort ${index}`, category: "daytour" as const, serviceType: "visitor" as const, visitorCount: index + 1 }));
     const html = renderToStaticMarkup(<EstablishmentPerformanceDashboard
       periods={{ current: rows }} activePeriodKey="current" activePeriodLabel="2026" comparisonLabel="Year 2025"
@@ -38,7 +38,7 @@ describe("performance loading boundary", () => {
       onPeriodChange={() => {}}
     />);
     expect(html).toContain('aria-label="Scroll performance ranking to see all rows"');
-    expect(html).toContain('<colgroup><col span="7"');
+    expect(html).toContain('<colgroup><col style="width:6%"/><col style="width:22%"/>');
     expect(html).toContain("Resort 11");
     expect(html).not.toContain('>Previous</button>');
     expect(html).not.toContain('>Next</button>');
@@ -51,10 +51,16 @@ describe("performance loading boundary", () => {
 });
 
 describe("trends comparison year", () => {
-  it("restores the standalone old comparison-year selector without replacing the current period filter", () => {
-    expect(analyticsSource).toContain('>Compare with</p>');
+  it("orders the current period before the independent comparison year and never switches to comparison mode", () => {
+    const panel = analyticsSource.slice(analyticsSource.indexOf('const panelFilter ='), analyticsSource.indexOf('const anomalyMarkers ='));
+    expect(panel.indexOf('>Scope</p>')).toBeLessThan(panel.indexOf('>{section === "origins" ? "Period" : label}</p>'));
+    expect(panel.indexOf('>{section === "origins" ? "Period" : label}</p>')).toBeLessThan(panel.indexOf('<ReportPeriodFilter'));
+    expect(panel.indexOf('<ReportPeriodFilter')).toBeLessThan(panel.indexOf('>Compare with</p>'));
     expect(analyticsSource).toContain('aria-label="Select comparison year"');
-    expect(analyticsSource).toContain('comparison={section === "trends"');
+    expect(panel).not.toContain('setCompareEnabled');
+    expect(panel).not.toContain('comparison={section === "trends"');
+    expect(panel).not.toContain('setAnalyticsPeriod((prior)');
+    expect(analyticsSource.match(/getEffectiveComparisonRange\(analyticsPeriod, Number\(comparisonYear\)\)/g)?.length).toBe(2);
   });
 });
 
