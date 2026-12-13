@@ -67,7 +67,7 @@ describe("tourism monthly metrics", () => {
         expectedVisitorReports: 56,
         missingVisitorReports: 54,
         enteredAfterReportDateVisitorReports: 1,
-        lateVisitorReports: 0,
+        lateVisitorReports: 1,
       }),
       expect.objectContaining({
         month: "2026-03",
@@ -113,6 +113,26 @@ describe("tourism monthly metrics", () => {
     expect(metrics[1].submittedVisitorReports).toBe(0);
     expect(buildDeterministicAnomalies(metrics)).toHaveLength(0);
   });
+
+  it("keeps submitted zero distinct from a missing required establishment report", () => {
+    const metrics = aggregateMonthlyMetrics(
+      [{ report_date: "2026-12-01", establishment_id: "establishment-a", total_visitors: 0 }],
+      [],
+      2,
+      0,
+      { startDate: "2026-12-01", endDate: "2026-12-01" },
+      "2026-12-01",
+    );
+
+    expect(metrics[0]).toMatchObject({
+      dayTourVisitors: 0,
+      submittedVisitorReports: 1,
+      missingVisitorReports: 1,
+      expectedVisitorReports: 2,
+    });
+    expect(metrics[0].dayTourVisitors).not.toBe(null);
+  });
+
   it("does not compare non-adjacent months as if they were consecutive", () => {
     const metrics = aggregateMonthlyMetrics(
       [
@@ -159,7 +179,7 @@ describe("tourism monthly metrics", () => {
         previous_value: 100,
         current_value: 60,
         drop_percent: 40,
-        current_late_reports: 0,
+        current_late_reports: 1,
         current_entered_after_report_date: 1,
         current_missing_reports: 30,
         current_coverage_percent: 3.23,
@@ -186,7 +206,7 @@ describe("tourism monthly metrics", () => {
     expect(anomaly.description).toContain("1 submitted report was entered after the report date; submission timing requires verification.");
     expect(anomaly.evidence).toMatchObject({
       current_missing_reports: 61,
-      current_late_reports: 0,
+      current_late_reports: 1,
       current_entered_after_report_date: 1,
     });
   });

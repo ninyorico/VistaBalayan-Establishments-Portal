@@ -140,7 +140,7 @@ export const aggregateMonthlyMetrics = (visitorRows = [], accommodationRows = []
         : null
       const submittedVisitorReports = item.visitorSubmissionDays.size
       const enteredAfterReportDateVisitorReports = item.enteredAfterReportDateVisitorSubmissionDays.size
-      const lateVisitorReports = 0
+      const lateVisitorReports = enteredAfterReportDateVisitorReports
       const visitorEvidence = deriveReportEvidence(submittedVisitorReports, expectedVisitorReports)
       const coveragePercent = visitorEvidence.coveragePercent
       const missingVisitorReports = visitorEvidence.missingReports
@@ -150,7 +150,7 @@ export const aggregateMonthlyMetrics = (visitorRows = [], accommodationRows = []
         : null
       const submittedAccommodationReports = item.accommodationSubmissionDays.size
       const enteredAfterReportDateAccommodationReports = item.enteredAfterReportDateAccommodationSubmissionDays.size
-      const lateAccommodationReports = 0
+      const lateAccommodationReports = enteredAfterReportDateAccommodationReports
       const accommodationEvidence = deriveReportEvidence(submittedAccommodationReports, expectedAccommodationReports)
       const accommodationCoveragePercent = accommodationEvidence.coveragePercent
       const missingAccommodationReports = accommodationEvidence.missingReports

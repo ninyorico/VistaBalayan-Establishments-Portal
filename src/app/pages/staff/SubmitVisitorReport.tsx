@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "../../../lib/supabase";
 import { canSubmitVisitorReport } from "../../../lib/establishmentReportForms";
 import { formatResidencePlace } from "../../../lib/reporting";
-import { buildVisitorReportReconciliation } from "../../../lib/visitorReportSubmission";
+import { isValidReportDate, parseStrictNonNegativeInteger } from "../../../lib/strictReportValidation";
 import { LoadingState, PageHero } from "../../components/vista/PolishedShell";
 import { useDialogFocus } from "../../../hooks/useDialogFocus";
 
@@ -55,13 +55,6 @@ const createEmptyEntry = (id: number): VisitorEntry => ({ id, groupName: "", bre
 const residenceTotal = (entry: VisitorEntry, key: keyof VisitorEntry["breakdown"]) => entry.breakdown[key].male + entry.breakdown[key].female;
 const entryTotal = (entry: VisitorEntry) => residenceTypes.reduce((sum, type) => sum + residenceTotal(entry, type.key), 0);
 
-const parseNonNegativeInteger = (value: string) => {
-  if (value.trim() === "") return 0;
-
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-};
-
 const numericInputValue = (value: number) => (value === 0 ? "" : String(value));
 
 export default function SubmitVisitorReport() {
@@ -69,6 +62,7 @@ export default function SubmitVisitorReport() {
   const [profile, setProfile] = useState<any>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const submissionKeyRef = useRef(crypto.randomUUID());
   const getTodayDate = () => {
     const today = new Date();
     return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
@@ -80,6 +74,7 @@ export default function SubmitVisitorReport() {
   const [visibleResidenceTypes, setVisibleResidenceTypes] = useState<Record<number, ResidenceTypeKey[]>>({ 1: residenceTypes.map((type) => type.key) });
   const [establishmentName, setEstablishmentName] = useState("Loading...");
   const [error, setError] = useState<string | null>(null);
+  const [numericInputError, setNumericInputError] = useState(false);
   const [showFormHelp, setShowFormHelp] = useState(false);
   const formHelpDialogRef = useRef<HTMLDivElement>(null);
 
@@ -399,17 +394,16 @@ const loadProfile = async () => {
       return;
     }
 
-    const completeEntries = entries.filter((entry) => entryTotal(entry) > 0);
-    const hasValidEntry = completeEntries.length > 0;
-    if (!hasValidEntry) {
-      toast.error("Please enter visitor counts for at least one entry");
+    if (numericInputError) {
+      toast.error("Visitor counts must be whole non-negative numbers");
       return;
     }
 
+    const completeEntries = entries.filter((entry) => entryTotal(entry) > 0);
+
     setSubmitting(true);
 
-    const selectedDate = new Date(`${reportDate}T00:00:00`);
-    if (!reportDate || Number.isNaN(selectedDate.getTime())) {
+    if (!isValidReportDate(reportDate)) {
       toast.error("Please enter a valid report date");
       setSubmitting(false);
       return;
@@ -452,62 +446,38 @@ const loadProfile = async () => {
       })
     );
     if (submissions.length === 0) {
-      toast.error("No valid entries to submit");
-      setSubmitting(false);
-      return;
+      submissions.push({
+        establishment_id: profile.establishment_id,
+        submitted_by: profile.id,
+        report_date: reportDate,
+        guest_name: null,
+        guest_group_name: null,
+        total_male: 0,
+        total_female: 0,
+        total_guests: 0,
+        male_visitors: 0,
+        female_visitors: 0,
+        total_visitors: 0,
+        residence_type: "THIS_PROVINCE",
+        residence_category: "THIS_PROVINCE",
+        place_of_residence: null,
+        municipality: "Balayan",
+        province: "Batangas",
+        country: null,
+        status: "submitted",
+      });
     }
 
-    const { data: existingRows, error: existingError } = await supabase
-      .from("visitor_reports")
-      .select("id, guest_group_name, residence_category")
-      .eq("establishment_id", profile.establishment_id)
-      .eq("report_date", reportDate)
-      .eq("status", "submitted");
-
-    if (existingError) {
-      console.error("Could not load existing visitor report rows:", existingError);
-      toast.error("Could not prepare this report for editing");
-      setSubmitting(false);
-      return;
-    }
-
-    const reconciliation = buildVisitorReportReconciliation<any>({
-      existing: existingRows || [],
-      desired: submissions,
+    const { error: submitError } = await supabase.rpc("staff_submit_visitor_report", {
+      p_establishment_id: profile.establishment_id,
+      p_report_date: reportDate,
+      p_rows: submissions,
+      p_idempotency_key: submissionKeyRef.current,
+      p_correction_reason: "staff correction",
     });
-    const updateResults = await Promise.all(reconciliation.updates.map(({ id, values }) => {
-      const editableValues = {
-        guest_name: values.guest_name,
-        guest_group_name: values.guest_group_name,
-        total_male: values.total_male,
-        total_female: values.total_female,
-        total_guests: values.total_guests,
-        male_visitors: values.male_visitors,
-        female_visitors: values.female_visitors,
-        total_visitors: values.total_visitors,
-        residence_type: values.residence_type,
-        residence_category: values.residence_category,
-        place_of_residence: values.place_of_residence,
-        municipality: values.municipality,
-        province: values.province,
-        country: values.country,
-      };
-      return supabase.from("visitor_reports").update(editableValues).eq("id", id);
-    }));
-    const updateError = updateResults.find((result) => result.error)?.error;
-    if (updateError) {
-      console.error("Visitor report update error:", updateError);
-      toast.error("Failed to update the visitor report: " + updateError.message);
-      setSubmitting(false);
-      return;
-    }
-
-    const { error: insertError } = reconciliation.inserts.length > 0
-      ? await supabase.from("visitor_reports").insert(reconciliation.inserts)
-      : { error: null };
-    if (insertError) {
-      console.error("Visitor report insert error:", insertError);
-      toast.error("Failed to add the new visitor group: " + insertError.message);
+    if (submitError) {
+      console.error("Visitor report submission error:", submitError);
+      toast.error("Failed to save the visitor report: " + submitError.message);
       setSubmitting(false);
       return;
     }
@@ -519,6 +489,7 @@ const loadProfile = async () => {
     setVisibleResidenceTypes({ 1: residenceTypes.map((type) => type.key) });
     setNextId(2);
     setReportDate(getTodayDate());
+    submissionKeyRef.current = crypto.randomUUID();
     setSubmitting(false);
   };
 
@@ -717,8 +688,8 @@ const loadProfile = async () => {
                       </div>
                       {type.placeLabel && <input type="text" value={residence.placeOfResidence} onChange={(e) => updateResidence(entry.id, type.key, "placeOfResidence", e.target.value)} placeholder={type.placeLabel} className="mt-2 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />}
                       <div className="mt-2 grid grid-cols-2 gap-2">
-                        <label className="text-xs text-gray-600">Male<input type="text" inputMode="numeric" pattern="[0-9]*" value={numericInputValue(residence.male)} onChange={(e) => updateResidence(entry.id, type.key, "male", parseNonNegativeInteger(e.target.value))} className="mt-1 w-full rounded-md border border-gray-300 px-2 py-2 text-center text-sm" placeholder="0" /></label>
-                        <label className="text-xs text-gray-600">Female<input type="text" inputMode="numeric" pattern="[0-9]*" value={numericInputValue(residence.female)} onChange={(e) => updateResidence(entry.id, type.key, "female", parseNonNegativeInteger(e.target.value))} className="mt-1 w-full rounded-md border border-gray-300 px-2 py-2 text-center text-sm" placeholder="0" /></label>
+                        <label className="text-xs text-gray-600">Male<input type="text" inputMode="numeric" pattern="[0-9]*" value={numericInputValue(residence.male)} onChange={(e) => { const parsed = parseStrictNonNegativeInteger(e.target.value); setNumericInputError(e.target.value !== "" && parsed === null); updateResidence(entry.id, type.key, "male", parsed ?? 0); }} className="mt-1 w-full rounded-md border border-gray-300 px-2 py-2 text-center text-sm" placeholder="0" /></label>
+                        <label className="text-xs text-gray-600">Female<input type="text" inputMode="numeric" pattern="[0-9]*" value={numericInputValue(residence.female)} onChange={(e) => { const parsed = parseStrictNonNegativeInteger(e.target.value); setNumericInputError(e.target.value !== "" && parsed === null); updateResidence(entry.id, type.key, "female", parsed ?? 0); }} className="mt-1 w-full rounded-md border border-gray-300 px-2 py-2 text-center text-sm" placeholder="0" /></label>
                       </div>
                       <div className="mt-auto flex items-center justify-between border-t border-gray-100 pt-2 text-sm"><span className="text-gray-600">Category total</span><strong className="text-[#0F4C75]">{residenceTotal(entry, type.key)}</strong></div>
                     </div>

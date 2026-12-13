@@ -102,7 +102,7 @@ const hasComparableEvidence = (current: PeriodEvidence, previous: PeriodEvidence
   return current.submittedReports > 0 && previous.submittedReports > 0 && current.value !== null && previous.value !== null && previous.value >= minimum;
 };
 
-export const buildAnalyticsAnalysis = (rows: AnalysisEstablishment[], options: { seasonalValues?: Record<AnalyticsCategory, number[]> } = {}): AnalyticsAnalysisResult => {
+export const buildAnalyticsAnalysis = (rows: AnalysisEstablishment[], options: { seasonalValues?: Record<AnalyticsCategory, Array<number | null>> } = {}): AnalyticsAnalysisResult => {
   const findings: AnalyticsFinding[] = [];
   const multipleDecline: AnalyticsAnalysisResult["multipleDecline"] = {
     daytour: { eligibleEstablishments: 0, affectedEstablishments: 0, stableEstablishments: 0, increasingEstablishments: 0, insufficientEstablishments: 0, affectedPercentage: null, combinedDecrease: 0 },
@@ -178,7 +178,7 @@ export const buildAnalyticsAnalysis = (rows: AnalysisEstablishment[], options: {
   if (seasonalValues) {
     for (const category of ["daytour", "overnight"] as const) {
       const values = seasonalValues[category] || [];
-      const positive = values.filter((value) => value > 0);
+      const positive = values.filter((value): value is number => value !== null && Number.isFinite(value) && value > 0);
       if (positive.length < 3) continue;
       const peak = Math.max(...positive);
       const low = Math.min(...positive);

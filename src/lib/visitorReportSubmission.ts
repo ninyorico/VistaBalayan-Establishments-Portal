@@ -10,6 +10,14 @@ export interface VisitorReportReconciliationResult<T extends VisitorReportIdenti
   deletes: string[];
 }
 
+export interface VisitorReportRpcPayload<T> {
+  p_establishment_id: string;
+  p_report_date: string;
+  p_rows: T[];
+  p_idempotency_key: string;
+  p_correction_reason: string;
+}
+
 const identityKey = (row: VisitorReportIdentity) => {
   const groupName = String(row.guest_group_name || "").trim();
   const category = String(row.residence_category || "").trim();
@@ -53,4 +61,20 @@ export function buildVisitorReportReconciliation<T extends VisitorReportIdentity
     .flatMap((row) => row.id ? [row.id] : []);
 
   return { updates, inserts, deletes };
+}
+
+export function buildVisitorReportRpcPayload<T>(
+  establishmentId: string,
+  reportDate: string,
+  rows: T[],
+  idempotencyKey: string,
+  correctionReason = "staff correction",
+): VisitorReportRpcPayload<T> {
+  return {
+    p_establishment_id: establishmentId,
+    p_report_date: reportDate,
+    p_rows: rows,
+    p_idempotency_key: idempotencyKey,
+    p_correction_reason: correctionReason,
+  };
 }

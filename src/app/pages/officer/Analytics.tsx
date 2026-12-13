@@ -40,7 +40,7 @@ import { buildScopedSeasonalSeries, type ScopedSeasonalSeries } from "../../../l
 const AI_RULE_VERSION = "decision-support-v13";
 
 interface AnalyticsData {
-  seasonalData: ({ month: string; visitors: number; guestCheckIns: number; guestNights: number; comparisonVisitors?: number; comparisonGuestCheckIns?: number } & Record<string, string | number | null | undefined>)[];
+  seasonalData: ({ month: string; visitors: number | null; guestCheckIns: number | null; guestNights: number | null; comparisonVisitors?: number | null; comparisonGuestCheckIns?: number | null } & Record<string, string | number | null | undefined>)[];
   seasonalSeries: ScopedSeasonalSeries[];
   comparisonSeasonalSeries: ScopedSeasonalSeries[];
   comparisonAvailable: boolean;
@@ -645,8 +645,16 @@ export default function Analytics() {
         return rows;
       });
     });
+    const eligibleVisitorEstablishments = establishments.filter((item) => {
+      const mode = getEstablishmentReportingMode(item);
+      return mode === "visitor" || mode === "both";
+    }).length;
+    const eligibleAccommodationEstablishments = establishments.filter((item) => {
+      const mode = getEstablishmentReportingMode(item);
+      return mode === "accommodation" || mode === "both";
+    }).length;
     const monthlyData = Object.fromEntries(
-      aggregateMonthlyMetrics(visitors, accommodations, 0, 0, { startDate: selectedRange.startDate, endDate: selectedRange.endDate }, todayInManila()).map((item) => [item.month, {
+      aggregateMonthlyMetrics(visitors, accommodations, eligibleVisitorEstablishments, eligibleAccommodationEstablishments, { startDate: selectedRange.startDate, endDate: selectedRange.endDate }, todayInManila()).map((item) => [item.month, {
         label: monthLabel(`${item.month}-01`),
         visitors: item.dayTourVisitors,
         guestCheckIns: item.guestCheckIns,
@@ -657,7 +665,7 @@ export default function Analytics() {
     );
 
     const comparisonMonthlyData = Object.fromEntries(
-      aggregateMonthlyMetrics(comparisonVisitors, comparisonAccommodations, 0, 0, { startDate: comparisonRange.startDate, endDate: comparisonRange.endDate }, todayInManila()).map((item) => [item.month, {
+      aggregateMonthlyMetrics(comparisonVisitors, comparisonAccommodations, eligibleVisitorEstablishments, eligibleAccommodationEstablishments, { startDate: comparisonRange.startDate, endDate: comparisonRange.endDate }, todayInManila()).map((item) => [item.month, {
         visitors: item.dayTourVisitors,
         guestCheckIns: item.guestCheckIns,
       }])
@@ -670,11 +678,11 @@ export default function Analytics() {
     const scopedComparison = buildScopedSeasonalSeries(comparisonMonthKeys, scopedEstablishments, comparisonVisitors, comparisonAccommodations);
     const seasonalData = calendarMonthKeys.map((key, index) => ({
       month: monthlyData[key]?.label || monthLabel(`${key}-01`),
-      visitors: monthlyData[key]?.visitors || 0,
-      guestCheckIns: monthlyData[key]?.guestCheckIns || 0,
-      guestNights: monthlyData[key]?.guestNights || 0,
-      comparisonVisitors: comparisonMonthlyData[comparisonMonthKeys[index]]?.visitors || 0,
-      comparisonGuestCheckIns: comparisonMonthlyData[comparisonMonthKeys[index]]?.guestCheckIns || 0,
+      visitors: monthlyData[key] ? monthlyData[key].visitors : null,
+      guestCheckIns: monthlyData[key] ? monthlyData[key].guestCheckIns : null,
+      guestNights: monthlyData[key] ? monthlyData[key].guestNights : null,
+      comparisonVisitors: comparisonMonthlyData[comparisonMonthKeys[index]] ? comparisonMonthlyData[comparisonMonthKeys[index]].visitors : null,
+      comparisonGuestCheckIns: comparisonMonthlyData[comparisonMonthKeys[index]] ? comparisonMonthlyData[comparisonMonthKeys[index]].guestCheckIns : null,
       ...(selectedEstablishmentIds.length > 1 ? Object.fromEntries(Object.entries(scopedSeasonal.rows[index]).filter(([name]) => name !== "month")) : {}),
       ...(selectedEstablishmentIds.length > 1 ? Object.fromEntries(Object.entries(scopedComparison.rows[index]).filter(([name]) => name !== "month").map(([name, value]) => [`comparison:${name}`, value])) : {}),
     }));
@@ -1031,14 +1039,15 @@ export default function Analytics() {
     metric: anomaly.input_snapshot?.metric,
   })).filter((item) => typeof item.month === "string" && item.value >= 0);
   const seasonalPeak = data.seasonalData
-    .map((item, index) => ({ ...item, index, combinedActivity: item.visitors + item.guestCheckIns }))
+    .filter((item) => item.visitors != null && item.guestCheckIns != null)
+    .map((item, index) => ({ ...item, index, combinedActivity: item.visitors! + item.guestCheckIns! }))
     .filter((item) => item.combinedActivity > 0)
     .sort((a, b) => b.combinedActivity - a.combinedActivity)[0];
   const seasonalFindings: AnalyticsAiAnomaly[] = seasonalPeak ? [{
     id: `seasonality-peak-${selectedYear}`,
     anomaly_type: "Seasonal activity peak",
     severity: "low",
-    description: `The selected year recorded its highest combined reported visitor and overnight check-in activity in ${seasonalPeak.month}, with ${seasonalPeak.visitors.toLocaleString()} visitors and ${seasonalPeak.guestCheckIns.toLocaleString()} overnight guest check-ins.`,
+    description: `The selected year recorded its highest combined reported visitor and overnight check-in activity in ${seasonalPeak.month}, with ${(seasonalPeak.visitors ?? 0).toLocaleString()} visitors and ${(seasonalPeak.guestCheckIns ?? 0).toLocaleString()} overnight guest check-ins.`,
     recommendation: "",
     detected_at: new Date().toISOString(),
     is_resolved: false,
@@ -1473,8 +1482,8 @@ export default function Analytics() {
                 <ReferenceDot key={`overnight-${item.anomaly.id}`} x={monthLabel(`${String(item.month)}-01`)} y={item.value} r={7} fill="#B52A3B" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Drop" color="#9F182D" align={Number(String(item.month).slice(5, 7)) >= 10 ? "end" : "center"} />} />
               ))}
               {!multiEstablishmentChart && seasonalPeak && (analysisPattern === "all" || analysisPattern === "seasonal-peak") && <>
-                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors} r={7} fill="#A66910" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Peak" color="#925400" />} />
-                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.guestCheckIns} r={7} fill="#A66910" stroke="#fff" strokeWidth={2} isFront />
+                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.visitors ?? 0} r={7} fill="#A66910" stroke="#fff" strokeWidth={2} isFront label={<ChartCallout title="Peak" color="#925400" />} />
+                <ReferenceDot x={seasonalPeak.month} y={seasonalPeak.guestCheckIns ?? 0} r={7} fill="#A66910" stroke="#fff" strokeWidth={2} isFront />
               </>}
               {scopedPeakDots.map((peak) => <ReferenceDot key={peak.key} x={peak.month} y={peak.value} r={6} fill={peak.color} stroke="#fff" strokeWidth={2} isFront />)}
             </AreaChart>
