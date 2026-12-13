@@ -106,8 +106,16 @@ begin
     row_data->>'residence_type', row_data->>'residence_category',
     nullif(row_data->>'place_of_residence', ''), row_data->>'municipality',
     row_data->>'province', row_data->>'country', 'submitted'
-  from jsonb_array_elements(p_rows) row_data
-  returning id into v_report_id;
+  from jsonb_array_elements(p_rows) row_data;
+
+  select vr.id
+    into v_report_id
+  from public.visitor_reports vr
+  where vr.establishment_id = p_establishment_id
+    and vr.report_date = p_report_date
+    and vr.status = 'submitted'
+  order by vr.id desc
+  limit 1;
 
   insert into public.visitor_report_submissions(establishment_id, submission_idempotency_key, report_id)
   values (p_establishment_id, trim(p_idempotency_key), v_report_id);
