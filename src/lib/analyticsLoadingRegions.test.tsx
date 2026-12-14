@@ -63,6 +63,8 @@ describe("performance loading boundary", () => {
     expect(html).toContain("Not Reported");
     expect(html).toContain(">0</span>");
     expect(html).toContain(">N/A</span>");
+    expect(html).toContain('aria-label="Unranked"');
+    expect(html).not.toContain('data-rank="1"');
   });
   it("visually emphasizes the evidence headline and action without altering their wording", () => {
     const html = renderToStaticMarkup(<PerformanceDecisionSupport scores={[]} comparisonEvidence={[]} periodLabel="2026" comparisonLabel="2025" category="daytour" />);
