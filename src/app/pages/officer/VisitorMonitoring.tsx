@@ -7,7 +7,7 @@ import { downloadReportMonitoringWorkbook } from "../../../lib/reportMonitoringE
 import DataState from "../../components/DataState";
 import { useDialogFocus } from "../../../hooks/useDialogFocus";
 import { useDominantAxisTableScroll } from "../../../hooks/useDominantAxisTableScroll";
-import { getVisitorResidenceLocation, normalizeResidenceCategory } from "../../../lib/reporting";
+import { getCanonicalVisitorTotal, getVisitorCounts, getVisitorResidenceLocation, normalizeResidenceCategory } from "../../../lib/reporting";
 import ReportPeriodFilter from "../../components/ReportPeriodFilter";
 import { periodMatchesDate, periodToMonthValue, getReportWeekRange, getReportWeekLabel, type ReportPeriodSelection } from "../../../lib/reportPeriod";
 
@@ -70,7 +70,7 @@ export default function VisitorMonitoring({ embedded = false }: { embedded?: boo
           country,
           establishments (name)
         `)
-        .in("status", ["pending", "submitted", "validated", "approved"])
+        .eq("status", "submitted")
         .order("report_date", { ascending: false })
         .range(page * pageSize, page * pageSize + pageSize - 1);
 
@@ -93,9 +93,9 @@ export default function VisitorMonitoring({ embedded = false }: { embedded?: boo
       establishment: item.establishments?.name || "Unknown",
       date: item.report_date,
       guestName: item.guest_group_name || item.guest_name || "N/A",
-      male: item.total_male || 0,
-      female: item.total_female || 0,
-      total: item.total_guests || 0,
+      male: getVisitorCounts(item).male,
+      female: getVisitorCounts(item).female,
+      total: getCanonicalVisitorTotal(item),
       residenceCategory: normalizeResidenceCategory(item) || "UNKNOWN",
       location: getVisitorResidenceLocation(item),
     }));

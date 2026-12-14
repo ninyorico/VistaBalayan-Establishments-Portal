@@ -208,6 +208,22 @@ const numeric = (value: unknown) => {
   return Number.isFinite(result) ? result : 0;
 };
 
+export const getVisitorCounts = (record: VisitorSourceRecord) => ({
+  male: numeric(record.male_visitors ?? record.total_male),
+  female: numeric(record.female_visitors ?? record.total_female),
+});
+
+/** Derive totals from the authoritative sex counts when they are present. */
+export const getCanonicalVisitorTotal = (record: VisitorSourceRecord) => {
+  const hasMale = record.male_visitors != null || record.total_male != null;
+  const hasFemale = record.female_visitors != null || record.total_female != null;
+  if (hasMale || hasFemale) {
+    const counts = getVisitorCounts(record);
+    return counts.male + counts.female;
+  }
+  return numeric(record.total_visitors ?? record.total_guests);
+};
+
 const joinedEstablishment = (value: AccommodationSourceRecord["establishments"] | VisitorSourceRecord["establishments"]) =>
   Array.isArray(value) ? value[0] : value || undefined;
 
@@ -344,8 +360,7 @@ const residenceCategory = (record: VisitorSourceRecord): ResidenceCategory | nul
 };
 
 export const validateVisitorRecord = (record: VisitorSourceRecord) => {
-  const male = numeric(record.male_visitors ?? record.total_male);
-  const female = numeric(record.female_visitors ?? record.total_female);
+  const { male, female } = getVisitorCounts(record);
   const suppliedTotal = record.total_visitors ?? record.total_guests;
   const errors: string[] = [];
   if (male < 0 || female < 0) errors.push("Visitor counts cannot be negative");
@@ -363,18 +378,17 @@ export const summarizeVisitors = (establishment: EstablishmentReportingRow, reco
   const finalized = records.filter((record) => String(record.status || "").toLowerCase() === "submitted");
   const unclassified = { male: 0, female: 0, total: 0 };
   finalized.forEach((record) => {
-    const male = numeric(record.male_visitors ?? record.total_male);
-    const female = numeric(record.female_visitors ?? record.total_female);
+    const { male, female } = getVisitorCounts(record);
     const category = residenceCategory(record);
     if (!category) {
       unclassified.male += male;
       unclassified.female += female;
-      unclassified.total += numeric(record.total_visitors ?? record.total_guests ?? male + female);
+      unclassified.total += getCanonicalVisitorTotal(record);
       return;
     }
     buckets[category].male += male;
     buckets[category].female += female;
-    buckets[category].total += numeric(record.total_visitors ?? record.total_guests ?? male + female);
+    buckets[category].total += getCanonicalVisitorTotal(record);
   });
   const grandTotal = (Object.keys(buckets) as ResidenceCategory[]).reduce((result, category) => {
     result.male += buckets[category].male;
