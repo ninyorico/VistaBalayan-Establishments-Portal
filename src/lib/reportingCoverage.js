@@ -8,6 +8,7 @@ const parseDate = (value) => {
 }
 
 const isoDate = (date) => date.toISOString().slice(0, 10)
+const SUBMITTED_STATUSES = new Set(['pending', 'submitted', 'validated', 'approved'])
 
 export const normalizeReportingMode = (establishment) => {
   const mode = String(establishment?.reporting_mode || establishment?.reportingMode || '').toLowerCase()
@@ -42,11 +43,17 @@ export const calculateCoverage = ({ establishments = [], reports = [], startDate
   const eligibleIds = new Set(eligible.map((establishment) => String(establishment.id)))
   const expectedReports = calculateExpectedReportCount(eligible.length, startDate, endDate, asOfDate)
   const submittedKeys = new Set()
+  const effectiveEndDate = asOfDate && parseDate(asOfDate) && parseDate(asOfDate) < parseDate(endDate)
+    ? isoDate(parseDate(asOfDate))
+    : String(endDate).slice(0, 10)
+  const effectiveStartDate = String(startDate).slice(0, 10)
   for (const report of reports) {
     const establishmentId = String(report.establishment_id || '')
     const reportDate = String(report.report_date || '').slice(0, 10)
+    const reportStatus = report.status == null ? null : String(report.status).toLowerCase()
     if (!eligibleIds.has(establishmentId) || !reportDate) continue
-    if (reportDate < String(startDate).slice(0, 10) || reportDate > String(endDate).slice(0, 10)) continue
+    if (reportStatus && !SUBMITTED_STATUSES.has(reportStatus)) continue
+    if (reportDate < effectiveStartDate || reportDate > effectiveEndDate) continue
     submittedKeys.add(`${establishmentId}|${reportDate}`)
   }
   const submittedReports = submittedKeys.size

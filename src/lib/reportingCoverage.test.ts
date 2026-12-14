@@ -72,4 +72,32 @@ describe("central reporting coverage", () => {
     expect(result.submittedReports).toBe(1);
     expect(result.missingReports).toBe(3);
   });
+
+  it("excludes rows that are not submitted lifecycle states", () => {
+    const result = calculateCoverage({
+      establishments,
+      reports: [
+        { establishment_id: "day", report_date: "2026-12-01", total_visitors: 0, status: "draft" },
+        { establishment_id: "day", report_date: "2026-12-02", total_visitors: 0, status: "submitted" },
+      ],
+      service: "visitor",
+      ...range,
+    });
+    expect(result.submittedReports).toBe(1);
+    expect(result.missingReports).toBe(3);
+  });
+
+  it("does not let post-cutoff rows satisfy an as-of coverage period", () => {
+    const result = calculateCoverage({
+      establishments,
+      reports: [{ establishment_id: "day", report_date: "2026-12-03", total_visitors: 0, status: "submitted" }],
+      service: "visitor",
+      startDate: "2026-12-01",
+      endDate: "2026-12-05",
+      asOfDate: "2026-12-02",
+    });
+    expect(result.expectedReports).toBe(4);
+    expect(result.submittedReports).toBe(0);
+    expect(result.missingReports).toBe(4);
+  });
 });
