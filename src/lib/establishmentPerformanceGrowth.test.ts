@@ -63,4 +63,14 @@ describe("Performance Dashboard Growth column", () => {
     expect(row.eligible).toBe(false);
     expect(row.eligibilityReason).toContain("no submitted report for selected period");
   });
+  it("preserves submitted-zero evidence for accommodation while withholding missing accommodation", () => {
+    const rows = buildPerformanceScores([
+      { id: "zero-overnight", name: "Zero Overnight Lodge", category: "overnight", currentVisitors: 0, previousVisitors: 0, averageRating: 4.5, ratingCount: 10, feedbackEligible: true, submittedReports: 1, expectedReports: 1 },
+      { id: "missing-overnight", name: "Missing Overnight Lodge", category: "overnight", currentVisitors: null, previousVisitors: null, averageRating: 4.5, ratingCount: 10, feedbackEligible: true, submittedReports: 0, expectedReports: 1 },
+    ]);
+    expect(rows[0].submittedReports).toBe(1);
+    expect(rows[0].currentVisitors).toBe(0);
+    expect(rows[1].score).toBeNull();
+    expect(rows[1].rank).toBeNull();
+  });
 });
