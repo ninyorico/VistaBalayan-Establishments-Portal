@@ -480,7 +480,7 @@ export default function Analytics() {
     const demoAccommodationQuery = supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceRange.startDate).lte("report_date", performanceRange.endDate);
     const demoComparisonAccommodationQuery = supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceComparisonRange.startDate).lte("report_date", performanceComparisonRange.endDate);
 
-    const [
+      const [
       { data: establishmentData, error: establishmentError },
       visitorResult,
       accommodationResult,
@@ -494,7 +494,6 @@ export default function Analytics() {
       demoComparisonVisitorResult,
       demoAccommodationResult,
       demoComparisonAccommodationResult,
-      availableYearsResult,
     ] = await Promise.all([
       supabase
         .from("establishments")
@@ -532,7 +531,6 @@ export default function Analytics() {
       demoComparisonVisitorQuery,
       demoAccommodationQuery,
       demoComparisonAccommodationQuery,
-      fetchAvailableReportYears(),
     ]);
     const [originVisitorResult, originComparisonResult, performanceVisitorResult, performanceAccommodationResult, performancePriorVisitorResult, performancePriorAccommodationResult] = await Promise.all([
       sameRange(originRange, selectedRange) ? visitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests, residence_type, place_of_residence", originRange),
@@ -567,9 +565,14 @@ export default function Analytics() {
 
     const establishments = (establishmentData || []) as Establishment[];
     setAvailableEstablishments(establishments);
-    if (availableYearsResult.length > 0) setAvailableYears(availableYearsResult);
     const allVisitors = (visitorData || []) as unknown as VisitorReport[];
     const allAccommodations = (accommodationData || []) as unknown as AccommodationReport[];
+    const loadedYears = new Set<number>([performancePeriod.year, Number(comparisonYear), originPeriod.year, analyticsPeriod.year]);
+    [...allVisitors, ...allAccommodations].forEach((row) => {
+      const year = Number(String(row.report_date || "").slice(0, 4));
+      if (Number.isInteger(year) && year > 1900) loadedYears.add(year);
+    });
+    setAvailableYears([...loadedYears].sort((a, b) => a - b));
     const scopeRows = <T extends { establishment_id: string }>(rows: T[], ids: string[]) => ids.length === 0 ? rows : rows.filter((row) => ids.includes(row.establishment_id));
     const visitors = scopeRows(allVisitors, selectedEstablishmentIds);
     const accommodations = scopeRows(allAccommodations, selectedEstablishmentIds);

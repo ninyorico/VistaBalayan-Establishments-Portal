@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import EstablishmentPerformanceDashboard from "../app/components/vista/EstablishmentPerformanceDashboard";
 import PerformanceDecisionSupport from "../app/components/vista/PerformanceDecisionSupport";
 import analyticsSource from "../app/pages/officer/Analytics.tsx?raw";
+import { buildPerformanceScores } from "./establishmentPerformanceScores";
 
 describe("performance loading boundary", () => {
   it("labels the fourth ranking column Change without a hard-coded comparison year", () => {
@@ -42,6 +43,26 @@ describe("performance loading boundary", () => {
     expect(html).toContain("Resort 11");
     expect(html).not.toContain('>Previous</button>');
     expect(html).not.toContain('>Next</button>');
+  });
+  it("shows explicit submitted-zero and not-reported states", () => {
+    const rows = [
+      { id: "zero", name: "Kubo & Cove", category: "daytour" as const, serviceType: "visitor" as const, visitorCount: 0 },
+      { id: "missing", name: "Missing Resort", category: "daytour" as const, serviceType: "visitor" as const, visitorCount: null },
+    ];
+    const scores = buildPerformanceScores([
+      { id: "zero", name: "Kubo & Cove", category: "daytour", currentVisitors: 0, previousVisitors: 0, averageRating: null, ratingCount: 0, feedbackEligible: false, submittedReports: 1, expectedReports: 1 },
+      { id: "missing", name: "Missing Resort", category: "daytour", currentVisitors: null, previousVisitors: null, averageRating: null, ratingCount: 0, feedbackEligible: false, submittedReports: 0, expectedReports: 1 },
+    ]);
+    const html = renderToStaticMarkup(<EstablishmentPerformanceDashboard
+      periods={{ current: rows }} activePeriodKey="current" activePeriodLabel="2026-12-12" comparisonLabel="2025-12-12"
+      performanceScores={scores} establishments={[{ id: "zero", name: "Kubo & Cove", reporting_mode: "visitor", status: "active" }, { id: "missing", name: "Missing Resort", reporting_mode: "visitor", status: "active" }]}
+      period={{ type: "custom", year: 2026, month: 11, quarter: 4, week: 50, startDate: "2026-12-12", endDate: "2026-12-12" }} availableYears={[2026]}
+      onPeriodChange={() => {}}
+    />);
+    expect(html).toContain("Submitted — Zero Visitors");
+    expect(html).toContain("Not Reported");
+    expect(html).toContain(">0</span>");
+    expect(html).toContain(">N/A</span>");
   });
   it("visually emphasizes the evidence headline and action without altering their wording", () => {
     const html = renderToStaticMarkup(<PerformanceDecisionSupport scores={[]} comparisonEvidence={[]} periodLabel="2026" comparisonLabel="2025" category="daytour" />);
