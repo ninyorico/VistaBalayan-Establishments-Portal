@@ -1,3 +1,5 @@
+import { calculateExpectedReportCount } from './reportingCoverage.js'
+
 const numberOrZero = (value) => {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : 0
@@ -135,9 +137,7 @@ export const aggregateMonthlyMetrics = (visitorRows = [], accommodationRows = []
     .sort((a, b) => a.month.localeCompare(b.month))
     .map((item) => {
       const visitorDueDays = dueDaysInMonth(item.month, asOfDate)
-      const expectedVisitorReports = eligibleVisitorEstablishments > 0 && visitorDueDays > 0
-        ? eligibleVisitorEstablishments * visitorDueDays
-        : null
+      const expectedVisitorReports = calculateExpectedReportCount(eligibleVisitorEstablishments, `${item.month}-01`, `${item.month}-${String(visitorDueDays).padStart(2, '0')}`, asOfDate) || null
       const submittedVisitorReports = item.visitorSubmissionDays.size
       const enteredAfterReportDateVisitorReports = item.enteredAfterReportDateVisitorSubmissionDays.size
       const lateVisitorReports = enteredAfterReportDateVisitorReports
@@ -145,9 +145,7 @@ export const aggregateMonthlyMetrics = (visitorRows = [], accommodationRows = []
       const coveragePercent = visitorEvidence.coveragePercent
       const missingVisitorReports = visitorEvidence.missingReports
       const accommodationDueDays = dueDaysInMonth(item.month, asOfDate)
-      const expectedAccommodationReports = eligibleAccommodationEstablishments > 0 && accommodationDueDays > 0
-        ? eligibleAccommodationEstablishments * accommodationDueDays
-        : null
+      const expectedAccommodationReports = calculateExpectedReportCount(eligibleAccommodationEstablishments, `${item.month}-01`, `${item.month}-${String(accommodationDueDays).padStart(2, '0')}`, asOfDate) || null
       const submittedAccommodationReports = item.accommodationSubmissionDays.size
       const enteredAfterReportDateAccommodationReports = item.enteredAfterReportDateAccommodationSubmissionDays.size
       const lateAccommodationReports = enteredAfterReportDateAccommodationReports

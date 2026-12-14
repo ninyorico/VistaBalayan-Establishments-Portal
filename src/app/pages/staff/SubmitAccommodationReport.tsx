@@ -776,6 +776,7 @@ export default function SubmitAccommodationReport() {
           is_rent_mode: false,
         })),
         p_idempotency_key: submissionKeyRef.current,
+        p_correction_reason: "staff correction",
       });
 
       if (submitError) {

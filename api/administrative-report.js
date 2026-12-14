@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getBearerToken, getSupabaseAdmin, readBody, sendJson } from './_utils/emailjs.js';
+import { calculateCoverage } from '../src/lib/reportingCoverage.js';
 
 const OFFICIAL_STATUS = 'submitted';
 const REPORT_TYPE = 'administrative_report';
@@ -21,6 +22,7 @@ const number = (value) => {
 const dateValue = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : null;
 const dateObject = (value) => new Date(`${value}T00:00:00Z`);
 const isoDate = (date) => date.toISOString().slice(0, 10);
+const todayInManila = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const addDays = (value, amount) => {
   const date = dateObject(value);
   date.setUTCDate(date.getUTCDate() + amount);
@@ -132,11 +134,12 @@ const aggregateRows = (visitorRows, accommodationRows, establishments, start, en
     reportingMode: normalizeMode(establishmentMap.get(row.establishmentId)),
   })).sort((a, b) => b.currentActivity - a.currentActivity || a.establishmentName.localeCompare(b.establishmentName));
 
-  const dayCount = daysBetween(start, end);
-  const expectedDayTour = establishments.filter((row) => hasVisitor(normalizeMode(row))).length * dayCount;
-  const expectedAccommodation = establishments.filter((row) => hasAccommodation(normalizeMode(row))).length * dayCount;
-  const submittedDayTour = visitorRows.length;
-  const submittedAccommodation = accommodationRows.length;
+  const visitorCoverage = calculateCoverage({ establishments, reports: visitorRows, startDate: start, endDate: end, service: 'visitor', asOfDate: todayInManila() });
+  const accommodationCoverage = calculateCoverage({ establishments, reports: accommodationRows, startDate: start, endDate: end, service: 'accommodation', asOfDate: todayInManila() });
+  const expectedDayTour = visitorCoverage.expectedReports;
+  const expectedAccommodation = accommodationCoverage.expectedReports;
+  const submittedDayTour = visitorCoverage.submittedReports;
+  const submittedAccommodation = accommodationCoverage.submittedReports;
   const visitorTotal = visitorRows.reduce((sum, row) => sum + number(row.total_visitors ?? row.total_guests ?? number(row.total_male) + number(row.total_female)), 0);
   const guestCheckInTotal = accommodationRows.reduce((sum, row) => sum + number(row.total_check_ins ?? row.guest_check_ins), 0);
   const submittedEstablishmentIds = unique([...visitorEstablishments, ...accommodationEstablishments]);

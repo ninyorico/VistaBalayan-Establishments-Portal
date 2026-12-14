@@ -36,6 +36,7 @@ import { buildAnalyticsAnalysis, filterAnalyticsFindings, formatCoverage, type A
 import { buildVisitorOriginMetrics, type OriginScope, type VisitorOriginMetric } from "../../../lib/visitorOriginMetrics";
 import { buildPerformanceScores, type PerformanceScoreRow } from "../../../lib/establishmentPerformanceScores";
 import { buildScopedSeasonalSeries, type ScopedSeasonalSeries } from "../../../lib/analyticsChartSeries";
+import { calculateCoverage } from "../../../lib/reportingCoverage.js";
 
 const AI_RULE_VERSION = "decision-support-v13";
 
@@ -813,15 +814,14 @@ export default function Analytics() {
       startDate: string,
       endDate: string,
       valueOf: (row: T) => number | null | undefined,
-      applicable: boolean,
+      service: "visitor" | "accommodation",
     ): PeriodEvidence => {
       const matchingRows = rows.filter((row) => row.establishment_id === establishmentId);
-      const submittedDates = new Set(matchingRows.map((row) => row.report_date.slice(0, 10)));
-      const submittedReports = submittedDates.size;
+      const coverage = calculateCoverage({ establishments: establishments.filter((item) => item.id === establishmentId), reports: rows, startDate, endDate, service, asOfDate: todayInManila() });
+      const submittedReports = coverage.submittedReports;
       const value = submittedReports > 0 ? matchingRows.reduce((sum, row) => sum + Number(valueOf(row) || 0), 0) : null;
-      const expectedReports = applicable ? daysInRange(startDate, endDate) : null;
-      const coveragePercent = expectedReports && expectedReports > 0 ? Math.min(100, (submittedReports / expectedReports) * 100) : null;
-      return { startDate, endDate, value, submittedReports, expectedReports, coveragePercent };
+      const eligible = coverage.eligibleEstablishmentIds.includes(establishmentId);
+      return { startDate, endDate, value, submittedReports, expectedReports: eligible ? coverage.expectedReports : null, coveragePercent: eligible ? coverage.coveragePercent : null };
     };
     const analysisRows = establishments.map((establishment): AnalysisEstablishment => {
       const mode = getEstablishmentReportingMode(establishment);
@@ -830,12 +830,12 @@ export default function Analytics() {
         name: establishment.name,
         reportingMode: mode,
         current: {
-          daytour: buildEvidence(visitors, establishment.id, selectedRange.startDate, selectedRange.endDate, (row) => row.total_guests, mode === "visitor" || mode === "both"),
-          overnight: buildEvidence(accommodations, establishment.id, selectedRange.startDate, selectedRange.endDate, (row) => row.total_check_ins, mode === "accommodation" || mode === "both"),
+          daytour: buildEvidence(visitors, establishment.id, selectedRange.startDate, selectedRange.endDate, (row) => row.total_guests, "visitor"),
+          overnight: buildEvidence(accommodations, establishment.id, selectedRange.startDate, selectedRange.endDate, (row) => row.total_check_ins, "accommodation"),
         },
         previous: {
-          daytour: buildEvidence(comparisonVisitors, establishment.id, comparisonRange.startDate, comparisonRange.endDate, (row) => row.total_guests, mode === "visitor" || mode === "both"),
-          overnight: buildEvidence(comparisonAccommodations, establishment.id, comparisonRange.startDate, comparisonRange.endDate, (row) => row.total_check_ins, mode === "accommodation" || mode === "both"),
+          daytour: buildEvidence(comparisonVisitors, establishment.id, comparisonRange.startDate, comparisonRange.endDate, (row) => row.total_guests, "visitor"),
+          overnight: buildEvidence(comparisonAccommodations, establishment.id, comparisonRange.startDate, comparisonRange.endDate, (row) => row.total_check_ins, "accommodation"),
         },
       };
     });
@@ -878,8 +878,9 @@ export default function Analytics() {
       const combinedAverage = combinedCount > 0
         ? ((Number(feedback?.average_rating || 0) * genuineCount) + demoRatings.reduce((sum, rating) => sum + rating, 0)) / combinedCount
         : null;
-      const expectedReports = Math.max(0, daysInRange(performanceRange.startDate, performanceRange.endDate));
-      const submittedReports = new Set(currentRows.map((item) => item.report_date.slice(0, 10))).size;
+      const coverage = calculateCoverage({ establishments: establishments.filter((item) => item.id === row.id), reports: currentRows, startDate: performanceRange.startDate, endDate: performanceRange.endDate, service: row.category === "daytour" ? "visitor" : "accommodation", asOfDate: todayInManila() });
+      const expectedReports = coverage.eligibleEstablishmentIds.includes(row.id) ? coverage.expectedReports : null;
+      const submittedReports = coverage.submittedReports;
       return {
         id: row.id,
         name: row.name,

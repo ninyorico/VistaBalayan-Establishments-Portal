@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getBearerToken, getSupabaseAdmin, readBody, sendJson } from './_utils/emailjs.js';
 import { aggregateMonthlyMetrics, buildDeterministicAnomalies, coverageConfidence, hasConsistentAnomalyEvidence } from '../src/lib/tourismMetrics.js';
+import { calculateCoverage } from '../src/lib/reportingCoverage.js';
 import { selectTourismRecommendationStrategies } from '../src/lib/tourismRecommendationStrategies.js';
 
 const MODEL_NAMES = Array.from(new Set([
@@ -261,20 +262,15 @@ const getScopedData = async (supabaseAdmin, profile, scope, analysisPeriod = nul
     return query;
   });
 
-  let eligibleVisitorEstablishments = 0;
-  let eligibleAccommodationEstablishments = 0;
-  if (scope === 'municipality') {
-    const { data: establishments, error } = await supabaseAdmin
-      .from('establishments')
-      .select('id,reporting_mode,status')
-      .eq('status', 'active');
-    if (error) throw error;
-    eligibleVisitorEstablishments = (establishments || []).filter((row) => row.reporting_mode === 'visitor' || row.reporting_mode === 'both').length;
-    eligibleAccommodationEstablishments = (establishments || []).filter((row) => row.reporting_mode === 'accommodation' || row.reporting_mode === 'both').length;
-  } else {
-    eligibleVisitorEstablishments = visitorRows.length > 0 ? 1 : 0;
-    eligibleAccommodationEstablishments = accommodationRows.length > 0 ? 1 : 0;
-  }
+  let establishmentQuery = supabaseAdmin.from('establishments').select('id,reporting_mode,status');
+  if (scope === 'establishment') establishmentQuery = establishmentQuery.eq('id', profile.establishment_id);
+  const { data: establishments, error: establishmentError } = await establishmentQuery;
+  if (establishmentError) throw establishmentError;
+  const today = todayInManila();
+  const visitorCoverage = calculateCoverage({ establishments: establishments || [], reports: visitorRows, startDate: analysisPeriod?.queryStart || '1900-01-01', endDate: analysisPeriod?.queryEnd || today, service: 'visitor', asOfDate: today });
+  const accommodationCoverage = calculateCoverage({ establishments: establishments || [], reports: accommodationRows, startDate: analysisPeriod?.queryStart || '1900-01-01', endDate: analysisPeriod?.queryEnd || today, service: 'accommodation', asOfDate: today });
+  const eligibleVisitorEstablishments = visitorCoverage.eligibleEstablishmentCount;
+  const eligibleAccommodationEstablishments = accommodationCoverage.eligibleEstablishmentCount;
 
   const monthlyMetrics = aggregateMonthlyMetrics(visitorRows, accommodationRows, eligibleVisitorEstablishments, eligibleAccommodationEstablishments, analysisPeriod ? { startDate: analysisPeriod.queryStart, endDate: analysisPeriod.queryEnd } : null, todayInManila());
   const totalVisitors = visitorRows.reduce((sum, row) => sum + Number(row.total_guests || 0), 0);
