@@ -44,4 +44,23 @@ describe("Performance Dashboard Growth column", () => {
     expect(growthCell(html, "New Park")).toBe("N/A");
     expect(growthCell(html, "Zero Baseline Park")).toBe("+12 visitors");
   });
+
+  it("withholds composite score and rank when no report was submitted", () => {
+    const [row] = buildPerformanceScores([{
+      id: "unreported",
+      name: "Unreported Resort",
+      category: "daytour",
+      currentVisitors: 120,
+      previousVisitors: 100,
+      averageRating: 4.5,
+      ratingCount: 10,
+      feedbackEligible: true,
+      submittedReports: 0,
+      expectedReports: 1,
+    }]);
+    expect(row.score).toBeNull();
+    expect(row.rank).toBeNull();
+    expect(row.eligible).toBe(false);
+    expect(row.eligibilityReason).toContain("no submitted report for selected period");
+  });
 });

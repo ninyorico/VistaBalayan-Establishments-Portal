@@ -35,12 +35,14 @@ export function buildPerformanceScores(inputs: PerformanceScoreInput[], minimumR
     const current = numberOrNull(input.currentVisitors);
     const previous = numberOrNull(input.previousVisitors);
     const rating = numberOrNull(input.averageRating);
-    const volumeScore = current !== null && maximumVolume > 0 ? (current / maximumVolume) * 100 : current === 0 && maximumVolume > 0 ? 0 : null;
-    const growthPercent = current !== null && previous !== null && previous > 0 ? ((current - previous) / previous) * 100 : null;
+    const hasSubmittedReports = input.submittedReports > 0;
+    const volumeScore = hasSubmittedReports && current !== null && maximumVolume > 0 ? (current / maximumVolume) * 100 : hasSubmittedReports && current === 0 && maximumVolume > 0 ? 0 : null;
+    const growthPercent = hasSubmittedReports && current !== null && previous !== null && previous > 0 ? ((current - previous) / previous) * 100 : null;
     const growthScore = growthPercent !== null ? clamp(50 + growthPercent) : null;
-    const satisfactionScore = input.feedbackEligible && input.ratingCount >= minimumRatings && rating !== null ? clamp(((rating - 1) / 4) * 100) : null;
-    const completenessScore = input.expectedReports !== null && input.expectedReports > 0 ? clamp((input.submittedReports / input.expectedReports) * 100) : null;
+    const satisfactionScore = hasSubmittedReports && input.feedbackEligible && input.ratingCount >= minimumRatings && rating !== null ? clamp(((rating - 1) / 4) * 100) : null;
+    const completenessScore = hasSubmittedReports && input.expectedReports !== null && input.expectedReports > 0 ? clamp((input.submittedReports / input.expectedReports) * 100) : null;
     const missing: string[] = [];
+    if (!hasSubmittedReports) missing.push("no submitted report for selected period");
     if (volumeScore === null) missing.push("visitor volume");
     if (growthScore === null) missing.push("comparable growth");
     if (satisfactionScore === null) missing.push("eligible rating sample");
