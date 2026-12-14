@@ -7,6 +7,7 @@ import { datestampedFilename, downloadCsv } from "../../../lib/exportCsv";
 import { compressBusinessPermitImage, BusinessPermitAsset, getBusinessPermitAssets, setBusinessPermitAssetsInAmenities } from "../../../lib/businessPermitImages";
 import { DEFAULT_ROOM_CONFIG, EstablishmentRoomConfig, getRoomConfigFromAmenities, setRoomConfigInAmenities } from "../../../lib/establishmentRoomConfig";
 import { CONTACT_NUMBER_ERROR, isValidContactNumber, sanitizeContactNumber } from "../../../lib/contactNumber";
+import { findPotentialEstablishmentDuplicates, formatPotentialDuplicateMessage } from "../../../lib/establishmentDuplicateDetection";
 import { LoadingState } from "../../components/vista/PolishedShell";
 
 type ReportingMode = "accommodation" | "visitor" | "both";
@@ -376,6 +377,17 @@ export default function Establishments() {
     return { normalizedRoomConfig, totalRooms };
   };
 
+  const getEstablishmentDuplicateMessage = (excludeId?: string | null) => {
+    const duplicates = findPotentialEstablishmentDuplicates(establishments, {
+      id: excludeId,
+      name: establishmentForm.name,
+      address: establishmentForm.address,
+      reporting_mode: establishmentForm.reporting_mode,
+      status: establishmentForm.status,
+    });
+    return formatPotentialDuplicateMessage(duplicates);
+  };
+
   const handleSaveEstablishment = async () => {
     if (!establishmentForm.name || !establishmentForm.address || !establishmentForm.contact_number) {
       toast.error("Please fill in all required fields");
@@ -384,6 +396,12 @@ export default function Establishments() {
 
     if (!isValidContactNumber(establishmentForm.contact_number)) {
       toast.error(CONTACT_NUMBER_ERROR);
+      return;
+    }
+
+    const duplicateMessage = getEstablishmentDuplicateMessage(editingEstablishment?.id);
+    if (duplicateMessage) {
+      toast.error(duplicateMessage);
       return;
     }
 
@@ -560,6 +578,12 @@ export default function Establishments() {
 
     if (newAccountForm.password !== newAccountForm.confirm_password) {
       toast.error("Passwords do not match");
+      return;
+    }
+
+    const duplicateMessage = getEstablishmentDuplicateMessage();
+    if (duplicateMessage) {
+      toast.error(duplicateMessage);
       return;
     }
 
