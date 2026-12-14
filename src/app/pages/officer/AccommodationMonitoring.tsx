@@ -107,7 +107,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
               total_rooms
             )
           `)
-          .in("status", ["pending", "submitted", "validated", "approved"])
+          .eq("status", "submitted")
           .order("report_date", { ascending: false })
           .range(page * pageSize, page * pageSize + pageSize - 1);
 
@@ -278,7 +278,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
       totalGuests: number;
       guestNights: number;
       occupiedRooms: number;
-      capacityIssue: boolean;
+
       monthNames: Set<string>;
     }>();
 
@@ -292,7 +292,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
         totalGuests: 0,
         guestNights: 0,
         occupiedRooms: 0,
-        capacityIssue: false,
+
         monthNames: new Set<string>(),
       };
 
@@ -301,7 +301,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
       current.totalGuests += record.totalGuests;
       current.guestNights += record.guestNights;
       current.occupiedRooms += record.occupiedRooms;
-      current.capacityIssue = current.occupiedRooms > current.totalRooms * selectedPeriodDays;
+
       current.monthNames.add(record.month);
       groups.set(key, current);
     });
@@ -541,7 +541,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
                     <td className="px-2 py-1.5 text-[10px] text-gray-900 lg:px-4 lg:py-2.5 lg:text-sm">{group.totalRooms}</td>
                     <td className="px-2 py-1.5 text-[10px] font-medium text-green-700 lg:px-4 lg:py-2.5 lg:text-sm">
                       <span>{group.avgOccupancy.toFixed(1)}%</span>
-                      {group.capacityIssue && <span className="ml-1 inline-block rounded bg-amber-100 px-1 py-0.5 text-[8px] font-semibold text-amber-800" title="Room nights occupied exceed selected-period capacity; verify short-stay or hourly usage">Needs review</span>}
+
                     </td>
                     <td className="px-2 py-1.5 text-[10px] font-medium text-blue-600 lg:px-4 lg:py-2.5 lg:text-sm">{group.totalGuests}</td>
                     <td className="px-2 py-1.5 text-[10px] text-gray-900 lg:px-4 lg:py-2.5 lg:text-sm">{group.guestNights}</td>

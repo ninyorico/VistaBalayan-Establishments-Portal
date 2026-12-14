@@ -262,7 +262,9 @@ export const summarizeAccommodation = (
   month: number,
 ): AccommodationSummary => {
   const days = daysInMonth(year, month);
-  const totalRooms = numeric(records[0]?.total_rooms ?? establishment.total_rooms);
+  // Room inventory is establishment-level capacity. Report rows may contain stale
+  // copies, so monitoring and workbook exports use the canonical establishment value.
+  const totalRooms = numeric(establishment.total_rooms ?? records[0]?.total_rooms);
   const submittedRecords = records.filter((record) => String(record.status || "").toLowerCase() === "submitted");
   const sourceRecords = records.length ? records : [];
   const totals = submittedRecords.reduce((result, record) => {
@@ -299,7 +301,9 @@ export const summarizeAnnualAccommodation = (
   records: AccommodationSourceRecord[],
   year: number,
 ): AccommodationSummary => {
-  const totalRooms = numeric(records[0]?.total_rooms ?? establishment.total_rooms);
+  // Room inventory is establishment-level capacity. Report rows may contain stale
+  // copies, so monitoring and workbook exports use the canonical establishment value.
+  const totalRooms = numeric(establishment.total_rooms ?? records[0]?.total_rooms);
   const submittedRecords = records.filter((record) => String(record.status || "").toLowerCase() === "submitted");
   const totals = submittedRecords.reduce((result, record) => {
     const values = accommodationValues(record);
