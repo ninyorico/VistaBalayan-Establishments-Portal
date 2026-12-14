@@ -66,6 +66,8 @@ export interface AccommodationSourceRecord {
   guest_check_ins?: number | null;
   guest_nights?: number | null;
   rooms_occupied?: number | null;
+  short_stay_check_ins?: number | null;
+  room_usage_count?: number | null;
   foreign_guest_check_ins?: number | null;
   foreign_guest_nights?: number | null;
   status?: string | null;
@@ -232,17 +234,22 @@ const accommodationValues = (record: AccommodationSourceRecord) => ({
   guestCheckIns: numeric(record.total_check_ins ?? record.guest_check_ins),
   guestNights: numeric(record.guest_nights ?? record.total_guest_nights),
   roomsOccupied: numeric(record.rooms_occupied ?? record.total_occupied_rooms),
+  shortStayCheckIns: numeric(record.short_stay_check_ins),
+  roomUsageCount: numeric(record.room_usage_count ?? record.total_check_ins ?? record.guest_check_ins),
   foreignGuestCheckIns: numeric(record.foreign_guest_check_ins),
   foreignGuestNights: numeric(record.foreign_guest_nights),
 });
 
-export const validateAccommodationRecord = (record: AccommodationSourceRecord, totalRooms: number) => {
+export const validateAccommodationRecord = (record: AccommodationSourceRecord, totalRooms: number, daysInPeriod = record.report_date ? daysInMonth(Number(record.report_date.slice(0, 4)), Number(record.report_date.slice(5, 7))) : 1) => {
   const errors: string[] = [];
   const values = accommodationValues(record);
   const date = new Date(`${record.report_date}T00:00:00`);
   if (!record.report_date || Number.isNaN(date.getTime())) errors.push("Report date is invalid");
   for (const [label, value] of Object.entries(values)) if (value < 0) errors.push(`${label} cannot be negative`);
-  if (values.roomsOccupied > totalRooms) errors.push("Rooms occupied cannot exceed total rooms");
+  if (values.shortStayCheckIns > values.roomUsageCount) errors.push("Short-stay check-ins cannot exceed room usage count");
+  const overnightCheckIns = Math.max(0, values.guestCheckIns - values.shortStayCheckIns);
+  if (overnightCheckIns > 0 && values.guestNights < overnightCheckIns) errors.push("Guest nights must be at least the overnight check-in count unless all check-ins are short-stay");
+  if (values.roomsOccupied > totalRooms * Math.max(0, daysInPeriod)) errors.push("Room nights occupied exceed available room nights for the selected period; verify short-stay or hourly usage");
   if (values.foreignGuestCheckIns > values.guestCheckIns) errors.push("Foreign check-ins cannot exceed total check-ins");
   if (values.foreignGuestNights > values.guestNights) errors.push("Foreign guest nights cannot exceed total guest nights");
   return errors;
@@ -268,7 +275,7 @@ export const summarizeAccommodation = (
     return result;
   }, { guestCheckIns: 0, guestNights: 0, roomsOccupied: 0, foreignGuestCheckIns: 0, foreignGuestNights: 0 });
   const availableRoomNights = totalRooms * days;
-  const invalid = records.flatMap((record) => validateAccommodationRecord(record, totalRooms));
+  const invalid = records.flatMap((record) => validateAccommodationRecord(record, totalRooms, days));
   const status = !records.length ? "missing" : invalid.length ? "needs_review" : submittedRecords.length !== records.length ? "incomplete" : "submitted";
   return {
     establishmentId: establishment.id,
@@ -304,7 +311,7 @@ export const summarizeAnnualAccommodation = (
     return result;
   }, { guestCheckIns: 0, guestNights: 0, roomsOccupied: 0, foreignGuestCheckIns: 0, foreignGuestNights: 0 });
   const days = new Date(year, 1, 29).getDate() === 29 ? 366 : 365;
-  const invalid = records.flatMap((record) => validateAccommodationRecord(record, numeric(record.total_rooms ?? totalRooms)));
+  const invalid = records.flatMap((record) => validateAccommodationRecord(record, numeric(record.total_rooms ?? totalRooms), days));
   const status = !records.length ? "missing" : invalid.length ? "needs_review" : submittedRecords.length !== records.length ? "incomplete" : "submitted";
   const availableRoomNights = totalRooms * days;
   return {

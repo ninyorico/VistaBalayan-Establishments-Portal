@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   calculateAccommodationOccupancy,
+  calculateAccommodationPeriodOccupancy,
+  calculateWeightedAccommodationOccupancy,
   groupStaffSubmissions,
   type RawReportRecord,
 } from "./reportMetrics";
@@ -27,6 +29,23 @@ describe("calculateAccommodationOccupancy", () => {
 
   it("caps unusually large calculated occupancy at 100 percent", () => {
     expect(calculateAccommodationOccupancy(400, 10, "2026-04-01")).toBe(100);
+  });
+
+  it("uses the full selected calendar period for room-night occupancy", () => {
+    expect(calculateAccommodationPeriodOccupancy(138, 10, 31)).toBeCloseTo(44.5161, 4);
+    expect(calculateAccommodationPeriodOccupancy(27, 15, 31)).toBeCloseTo(5.80645, 4);
+  });
+
+  it("uses guest nights divided by average guests per room for the December 2025 examples", () => {
+    expect(calculateAccommodationPeriodOccupancy(265 / 1.92, 10, 31)).toBeCloseTo(44.5, 1);
+    expect(calculateAccommodationPeriodOccupancy(87 / 3.22, 15, 31)).toBeCloseTo(5.8, 1);
+  });
+
+  it("calculates a weighted portfolio occupancy across establishments", () => {
+    expect(calculateWeightedAccommodationOccupancy([
+      { establishmentId: "valentino", totalRooms: 10, roomNightsOccupied: 138 },
+      { establishmentId: "eastern-star", totalRooms: 15, roomNightsOccupied: 27 },
+    ], 31)).toBeCloseTo((165 / (25 * 31)) * 100, 4);
   });
 });
 

@@ -740,9 +740,10 @@ export default function SubmitAccommodationReport() {
       const checkIns = Number(room.checkIns || 0);
       const shortStayCheckIns = Number(room.shortStayCheckIns || 0);
       const guestNights = Number(room.guestNights || 0);
+      const overnightCheckIns = Math.max(0, checkIns - shortStayCheckIns);
       if (!roomCode || roomCodes.has(roomCode)) return true;
       roomCodes.add(roomCode);
-      return rooms <= 0 || occupied < 0 || occupied > rooms || checkIns < 0 || shortStayCheckIns < 0 || guestNights < checkIns + shortStayCheckIns;
+      return rooms <= 0 || occupied < 0 || occupied > rooms || checkIns < 0 || shortStayCheckIns < 0 || guestNights < overnightCheckIns;
     });
     if (invalidRoom) {
       toast.error("Each room must have a unique code, valid room count, and consistent occupancy values");

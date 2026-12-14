@@ -5,11 +5,11 @@ import { toast } from "sonner";
 import DataState from "../../components/DataState";
 import { supabase } from "../../../lib/supabase";
 import { downloadReportMonitoringWorkbook } from "../../../lib/reportMonitoringExport";
-import { calculateAccommodationOccupancy, calculateAverageAccommodationOccupancy } from "../../../lib/reportMetrics";
+import { calculateAccommodationPeriodOccupancy, calculateAverageAccommodationOccupancy, calculateWeightedAccommodationOccupancy } from "../../../lib/reportMetrics";
 import { useDialogFocus } from "../../../hooks/useDialogFocus";
 import { useDominantAxisTableScroll } from "../../../hooks/useDominantAxisTableScroll";
 import ReportPeriodFilter from "../../components/ReportPeriodFilter";
-import { periodMatchesDate, periodToMonthValue, getReportWeekRange, getReportWeekLabel, type ReportPeriodSelection } from "../../../lib/reportPeriod";
+import { periodMatchesDate, periodToMonthValue, getReportPeriodRange, getReportWeekRange, getReportWeekLabel, type ReportPeriodSelection } from "../../../lib/reportPeriod";
 
 interface AccommodationRecord {
   id: string;
@@ -24,6 +24,8 @@ interface AccommodationRecord {
   // Additional fields for calculations
   occupiedRooms: number;
   daysInMonth: number;
+  shortStayCheckIns: number;
+  roomUsageCount: number;
 }
 
 export default function AccommodationMonitoring({ embedded = false }: { embedded?: boolean }) {
@@ -96,6 +98,8 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
             total_occupied_rooms,
             total_check_ins,
             total_guest_nights,
+            short_stay_check_ins,
+            room_usage_count,
             status,
             establishment_id,
             establishments!accommodation_reports_establishment_id_fkey (
@@ -157,10 +161,10 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
         ).getDate();
         
         const configuredRooms = getConfiguredRoomCount(item);
-        const avgOccupancy = calculateAccommodationOccupancy(
+        const avgOccupancy = calculateAccommodationPeriodOccupancy(
           item.total_occupied_rooms,
           configuredRooms,
-          item.report_date
+          daysInMonth
         );
 
         return {
@@ -175,6 +179,8 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
           guestNights: item.total_guest_nights || 0,
           occupiedRooms: item.total_occupied_rooms || 0,
           daysInMonth: daysInMonth,
+          shortStayCheckIns: Number(item.short_stay_check_ins || 0),
+          roomUsageCount: Number(item.room_usage_count || item.total_check_ins || 0),
         };
       });
 
@@ -234,7 +240,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
       }))
     );
 
-    // 3) Average Guests per Room = Total Guest Nights / Total Occupied Rooms
+    // 3) Average Guests per Room = Total Guest Nights / Total Room Nights Occupied
     const avgGuestsPerRoom = totalOccupiedRooms > 0 ? totalGuestNights / totalOccupiedRooms : 0;
 
     setSummaryStats({
@@ -254,6 +260,14 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
     const matchesSearch = record.establishment.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesSearch && periodMatchesDate(record.date, period);
   });
+  const selectedPeriodDays = (() => {
+    const range = getReportPeriodRange(period);
+    const start = Date.parse(`${range.startDate}T00:00:00Z`);
+    const end = Date.parse(`${range.endDate}T00:00:00Z`);
+    return Number.isFinite(start) && Number.isFinite(end) && end >= start
+      ? Math.floor((end - start) / 86_400_000) + 1
+      : 0;
+  })();
 
   const groupedRecords = useMemo(() => {
     const groups = new Map<string, {
@@ -264,6 +278,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
       totalGuests: number;
       guestNights: number;
       occupiedRooms: number;
+      capacityIssue: boolean;
       monthNames: Set<string>;
     }>();
 
@@ -277,6 +292,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
         totalGuests: 0,
         guestNights: 0,
         occupiedRooms: 0,
+        capacityIssue: false,
         monthNames: new Set<string>(),
       };
 
@@ -285,6 +301,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
       current.totalGuests += record.totalGuests;
       current.guestNights += record.guestNights;
       current.occupiedRooms += record.occupiedRooms;
+      current.capacityIssue = current.occupiedRooms > current.totalRooms * selectedPeriodDays;
       current.monthNames.add(record.month);
       groups.set(key, current);
     });
@@ -293,13 +310,13 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
       .map((group) => ({
         ...group,
         records: [...group.records].sort((a, b) => b.date.localeCompare(a.date)),
-        avgOccupancy: calculateAverageAccommodationOccupancy(
+        avgOccupancy: calculateWeightedAccommodationOccupancy(
           group.records.map((record) => ({
-            id: record.id,
-            report_date: record.date,
-            total_rooms: record.totalRooms,
-            total_occupied_rooms: record.occupiedRooms,
-          }))
+            establishmentId: group.key,
+            totalRooms: record.totalRooms,
+            roomNightsOccupied: record.occupiedRooms,
+          })),
+          selectedPeriodDays,
         ),
         avgGuestsPerRoom: group.occupiedRooms > 0 ? group.guestNights / group.occupiedRooms : 0,
       }))
@@ -308,7 +325,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
         const right = b.establishment.normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g, "").trim().toLocaleLowerCase("en-US");
         return left < right ? -1 : left > right ? 1 : 0;
       });
-  }, [filteredRecords]);
+  }, [filteredRecords, selectedPeriodDays]);
 
   const toggleEstablishment = (key: string) => {
     setExpandedEstablishments((current) => {
@@ -363,13 +380,13 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
     avgGuestNight: filteredRecords.reduce((sum, r) => sum + r.totalGuests, 0) > 0 
       ? filteredRecords.reduce((sum, r) => sum + r.guestNights, 0) / filteredRecords.reduce((sum, r) => sum + r.totalGuests, 0)
       : 0,
-    avgOccupancyRate: calculateAverageAccommodationOccupancy(
+    avgOccupancyRate: calculateWeightedAccommodationOccupancy(
       filteredRecords.map((record) => ({
-        id: record.id,
-        report_date: record.date,
-        total_rooms: record.totalRooms,
-        total_occupied_rooms: record.occupiedRooms,
-      }))
+        establishmentId: record.establishmentId,
+        totalRooms: record.totalRooms,
+        roomNightsOccupied: record.occupiedRooms,
+      })),
+      selectedPeriodDays,
     ),
     avgGuestsPerRoom: filteredRecords.reduce((sum, r) => sum + r.occupiedRooms, 0) > 0
       ? filteredRecords.reduce((sum, r) => sum + r.guestNights, 0) / filteredRecords.reduce((sum, r) => sum + r.occupiedRooms, 0)
@@ -522,7 +539,10 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
                     </td>
                     <td className="px-2 py-1.5 text-[10px] text-gray-600 lg:px-4 lg:py-2.5 lg:text-sm">{group.records.length}</td>
                     <td className="px-2 py-1.5 text-[10px] text-gray-900 lg:px-4 lg:py-2.5 lg:text-sm">{group.totalRooms}</td>
-                    <td className="px-2 py-1.5 text-[10px] font-medium text-green-700 lg:px-4 lg:py-2.5 lg:text-sm">{group.avgOccupancy.toFixed(1)}%</td>
+                    <td className="px-2 py-1.5 text-[10px] font-medium text-green-700 lg:px-4 lg:py-2.5 lg:text-sm">
+                      <span>{group.avgOccupancy.toFixed(1)}%</span>
+                      {group.capacityIssue && <span className="ml-1 inline-block rounded bg-amber-100 px-1 py-0.5 text-[8px] font-semibold text-amber-800" title="Room nights occupied exceed selected-period capacity; verify short-stay or hourly usage">Needs review</span>}
+                    </td>
                     <td className="px-2 py-1.5 text-[10px] font-medium text-blue-600 lg:px-4 lg:py-2.5 lg:text-sm">{group.totalGuests}</td>
                     <td className="px-2 py-1.5 text-[10px] text-gray-900 lg:px-4 lg:py-2.5 lg:text-sm">{group.guestNights}</td>
                     <td className="px-2 py-1.5 text-[10px] font-medium text-teal-600 lg:px-4 lg:py-2.5 lg:text-sm">{group.avgGuestsPerRoom.toFixed(2)}</td>
@@ -620,7 +640,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
                                     <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Date</th>
 
                                     <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Total Rooms</th>
-                                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Occupied Rooms</th>
+                                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Room Nights Occupied</th>
                                     <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Avg Occupancy</th>
                                     <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Check-ins</th>
                                     <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Guest Nights</th>
@@ -680,7 +700,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
 
             <div className="grid grid-cols-4 gap-1 border-b border-[#D2D8E0] px-2 py-2 text-center sm:gap-2 sm:px-6 sm:py-3">
                           <div className="min-w-0 rounded-xl bg-[#E0E5EC] px-1 py-2 shadow-[inset_3px_3px_6px_rgba(163,177,198,.35),inset_-3px_-3px_6px_rgba(255,255,255,.45)] sm:rounded-2xl sm:px-3 sm:py-3">
-                            <p className="break-words text-[8px] font-medium uppercase leading-tight tracking-wide text-[#6474A5] sm:text-[10px] sm:text-xs">Occupied Rooms</p>
+                            <p className="break-words text-[8px] font-medium uppercase leading-tight tracking-wide text-[#6474A5] sm:text-[10px] sm:text-xs">Room Nights Occupied</p>
                             <p className="text-base font-bold text-[#3D4852] sm:text-lg sm:text-2xl">{selectedAccommodationGroup.occupiedRooms}</p>
                           </div>
                           <div className="min-w-0 rounded-xl bg-[#E0E5EC] px-1 py-2 shadow-[inset_3px_3px_6px_rgba(163,177,198,.35),inset_-3px_-3px_6px_rgba(255,255,255,.45)] sm:rounded-2xl sm:px-3 sm:py-3">
@@ -710,7 +730,7 @@ export default function AccommodationMonitoring({ embedded = false }: { embedded
                     <div className="sticky left-0 z-20 flex min-h-10 items-center justify-center bg-[#E0E5EC] px-1.5 py-1.5 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-gray-600 shadow-[2px_0_4px_rgba(148,163,184,0.24)] sm:min-h-0 sm:px-4 sm:py-2 sm:text-xs">Date</div>
 
                     <div className="flex min-h-10 items-center justify-center px-1.5 py-1.5 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-gray-600 sm:min-h-0 sm:px-4 sm:py-2 sm:text-xs">Total Rooms</div>
-                    <div className="flex min-h-10 items-center justify-center px-1.5 py-1.5 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-gray-600 sm:min-h-0 sm:px-4 sm:py-2 sm:text-xs">Occupied Rooms</div>
+                    <div className="flex min-h-10 items-center justify-center px-1.5 py-1.5 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-gray-600 sm:min-h-0 sm:px-4 sm:py-2 sm:text-xs">Room Nights Occupied</div>
                     <div className="flex min-h-10 items-center justify-center px-1.5 py-1.5 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-gray-600 sm:min-h-0 sm:px-4 sm:py-2 sm:text-xs">Avg Occupancy</div>
                     <div className="flex min-h-10 items-center justify-center px-1.5 py-1.5 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-gray-600 sm:min-h-0 sm:px-4 sm:py-2 sm:text-xs">Guests</div>
                     <div className="flex min-h-10 items-center justify-center px-1.5 py-1.5 text-center text-[9px] font-semibold uppercase leading-tight tracking-wider text-gray-600 sm:min-h-0 sm:px-4 sm:py-2 sm:text-xs">Guest Nights</div>

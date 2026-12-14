@@ -59,6 +59,46 @@ export const calculateAccommodationOccupancy = (
   return denominator > 0 ? Math.min((occupied / denominator) * 100, 100) : 0;
 };
 
+export const calculateAccommodationPeriodOccupancy = (
+  roomNightsOccupied?: number | null,
+  totalRooms?: number | null,
+  daysInPeriod?: number | null,
+) => {
+  const occupied = Math.max(0, Number(roomNightsOccupied || 0));
+  const rooms = Math.max(0, Number(totalRooms || 0));
+  const days = Math.max(0, Number(daysInPeriod || 0));
+  const availableRoomNights = rooms * days;
+  return availableRoomNights > 0 ? (occupied / availableRoomNights) * 100 : 0;
+};
+
+export interface WeightedAccommodationOccupancyRecord {
+  establishmentId: string;
+  totalRooms: number;
+  roomNightsOccupied: number;
+}
+
+export const calculateWeightedAccommodationOccupancy = (
+  records: WeightedAccommodationOccupancyRecord[] = [],
+  daysInPeriod: number,
+) => {
+  const byEstablishment = new Map<string, { totalRooms: number; roomNightsOccupied: number }>();
+  records.forEach((record) => {
+    const current = byEstablishment.get(record.establishmentId) || { totalRooms: 0, roomNightsOccupied: 0 };
+    current.totalRooms = Math.max(current.totalRooms, Math.max(0, Number(record.totalRooms || 0)));
+    current.roomNightsOccupied += Math.max(0, Number(record.roomNightsOccupied || 0));
+    byEstablishment.set(record.establishmentId, current);
+  });
+  const totals = [...byEstablishment.values()].reduce(
+    (result, record) => {
+      result.roomNightsOccupied += record.roomNightsOccupied;
+      result.availableRoomNights += record.totalRooms * Math.max(0, Number(daysInPeriod || 0));
+      return result;
+    },
+    { roomNightsOccupied: 0, availableRoomNights: 0 },
+  );
+  return totals.availableRoomNights > 0 ? (totals.roomNightsOccupied / totals.availableRoomNights) * 100 : 0;
+};
+
 export const calculateAverageAccommodationOccupancy = (
   reports: RawReportRecord[] = []
 ) => {
