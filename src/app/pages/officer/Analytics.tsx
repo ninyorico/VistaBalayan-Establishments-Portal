@@ -1329,7 +1329,7 @@ export default function Analytics() {
                 const matchingInsight = recommendationAssignments.assignments.get(anomaly.id);
                 const fallback = evidenceAwareFallbackDecisionSupport(anomaly);
                 const trustedCachedInsight = matchingInsight && isEvidenceBoundRecommendation(matchingInsight.recommended_action, String(anomaly.input_snapshot?.metric || "") as any) ? matchingInsight : null;
-                return <AiAnomalyCard key={anomaly.id} {...anomaly} onSelect={() => setSelectedFindingId(anomaly.id)} selected={selectedFindingId === anomaly.id} hideEvidence aiRecommendation={fallback?.recommended_actions?.[0]?.action_description || trustedCachedInsight?.recommended_action || null} decisionSupport={fallback || (trustedCachedInsight?.input_snapshot?.decision_support as AiDecisionSupport | undefined)} showRecommendationUnavailable={!fallback && !trustedCachedInsight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />;
+                return <AiAnomalyCard key={anomaly.id} {...anomaly} onSelect={() => setSelectedFindingId(anomaly.id)} selected={selectedFindingId === anomaly.id} aiRecommendation={fallback?.recommended_actions?.[0]?.action_description || trustedCachedInsight?.recommended_action || null} decisionSupport={fallback || (trustedCachedInsight?.input_snapshot?.decision_support as AiDecisionSupport | undefined)} showRecommendationUnavailable={!fallback && !trustedCachedInsight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />;
               })}
               {visibleStandalone.map((insight) => <AiRecommendationCard key={insight.id} {...insight} evidenceHref={evidenceHref} evidenceLabel="chart evidence" />)}
             </div>
