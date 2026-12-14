@@ -461,8 +461,8 @@ const loadProfile = async () => {
         residence_type: "THIS_PROVINCE",
         residence_category: "THIS_PROVINCE",
         place_of_residence: null,
-        municipality: "Balayan",
-        province: "Batangas",
+        municipality: null,
+        province: null,
         country: null,
         status: "submitted",
       });

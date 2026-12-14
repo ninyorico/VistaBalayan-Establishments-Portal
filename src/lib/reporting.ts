@@ -103,6 +103,28 @@ export type VisitorResidenceFields = {
   country?: string | null;
 };
 
+const numericVisitorCount = (value: unknown) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+/** A submitted zero is valid evidence, but it has no visitor residence/location. */
+export const isZeroVisitorReport = (record: VisitorResidenceFields & {
+  total_visitors?: number | null;
+  total_guests?: number | null;
+  total_male?: number | null;
+  total_female?: number | null;
+  male_visitors?: number | null;
+  female_visitors?: number | null;
+}) => {
+  const male = record.male_visitors ?? record.total_male;
+  const female = record.female_visitors ?? record.total_female;
+  const total = record.total_visitors ?? record.total_guests;
+  return numericVisitorCount(male) === 0
+    && numericVisitorCount(female) === 0
+    && numericVisitorCount(total) === 0;
+};
+
 export const normalizeResidenceCategory = (record: VisitorResidenceFields): ResidenceCategory | null => {
   const explicit = String(record.residence_category || "").trim().toUpperCase().replace(/[- ]/g, "_");
   if (explicit === "THIS_PROVINCE" || explicit === "OTHER_PROVINCE" || explicit === "FOREIGN") return explicit;
@@ -116,7 +138,8 @@ export const normalizeResidenceCategory = (record: VisitorResidenceFields): Resi
   return null;
 };
 
-export const getVisitorResidenceLabel = (record: VisitorResidenceFields) => {
+export const getVisitorResidenceLabel = (record: VisitorResidenceFields & Parameters<typeof isZeroVisitorReport>[0]) => {
+  if (isZeroVisitorReport(record)) return "—";
   const category = normalizeResidenceCategory(record);
   if (category === "THIS_PROVINCE") return "Batangas Province";
   if (category === "OTHER_PROVINCE") return "Other Province";
@@ -124,7 +147,8 @@ export const getVisitorResidenceLabel = (record: VisitorResidenceFields) => {
   return "—";
 };
 
-export const getVisitorResidenceLocation = (record: VisitorResidenceFields) => {
+export const getVisitorResidenceLocation = (record: VisitorResidenceFields & Parameters<typeof isZeroVisitorReport>[0]) => {
+  if (isZeroVisitorReport(record)) return "—";
   const category = normalizeResidenceCategory(record);
   const explicitCategory = String(record.residence_category || "").trim().toUpperCase().replace(/[- ]/g, "_");
   const legacyValue = String(record.residence_type || "").trim();
