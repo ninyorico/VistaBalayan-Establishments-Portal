@@ -30,6 +30,8 @@ import {
   reportStatusLabel,
 } from "../../../lib/governance";
 
+import { getCanonicalVisitorTotal } from "../../../lib/reporting";
+
 import { PageHero } from "../../components/vista/PolishedShell";
 
 const getCurrentYear = () => new Date().getFullYear().toString();
@@ -228,7 +230,7 @@ export default function Reports() {
       establishment: getEstablishmentName(item),
       type: "Visitor Report",
       reportDate: item.report_date,
-      visitors: item.total_visitors ?? item.total_guests ?? 0,
+      visitors: getCanonicalVisitorTotal(item),
       submitted: new Date(item.created_at).toISOString().slice(0, 10),
       status: item.status,
       reviewedBy: item.reviewed_by ? "Municipal Tourism Officer" : undefined,
@@ -323,7 +325,7 @@ export default function Reports() {
     };
 
     const [visitorResult, accommodationResult] = await Promise.all([
-      fetchTrendReports("visitor_reports", "report_date, total_visitors, total_guests"),
+      fetchTrendReports("visitor_reports", "report_date, total_visitors, total_guests, total_male, total_female, male_visitors, female_visitors"),
       fetchTrendReports("accommodation_reports", "report_date, total_check_ins, guest_check_ins"),
     ]);
     const visitorData = visitorResult.data;
@@ -338,7 +340,7 @@ export default function Reports() {
     const trendRows = [
       ...(visitorData || []).map((item: any) => ({
         report_date: item.report_date,
-        visitors: Number(item.total_visitors ?? item.total_guests ?? 0),
+        visitors: getCanonicalVisitorTotal(item),
         guestCheckIns: 0,
         kind: "visitor" as const,
       })),
