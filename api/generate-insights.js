@@ -20,6 +20,13 @@ const MAX_REQUESTS_PER_WINDOW = 5;
 const MAX_AI_ITEMS = 10;
 
 const clean = (value, fallback = '') => String(value || fallback).replace(/\s+/g, ' ').trim();
+const canonicalVisitorTotal = (row) => {
+  const male = row.total_male ?? row.male_visitors;
+  const female = row.total_female ?? row.female_visitors;
+  return male != null && female != null
+    ? Number(male || 0) + Number(female || 0)
+    : Number(row.total_visitors ?? row.total_guests ?? 0);
+};
 const todayInManila = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const jsonObject = (text) => {
   const raw = String(text || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
@@ -239,14 +246,17 @@ const normalizeAnalysisPeriod = (value) => {
 
 const getScopedData = async (supabaseAdmin, profile, scope, analysisPeriod = null) => {
   const establishmentFilter = scope === 'establishment' ? profile.establishment_id : null;
+  const weeklySelectedOnly = analysisPeriod?.periodType === 'week';
+  const queryStart = weeklySelectedOnly ? analysisPeriod.selectedStartDate : analysisPeriod?.queryStart;
+  const queryEnd = weeklySelectedOnly ? analysisPeriod.selectedEndDate : analysisPeriod?.queryEnd;
   const visitorRows = await getAllRows((offset, pageSize) => {
     let query = supabaseAdmin
       .from('visitor_reports')
-      .select('report_date,created_at,total_guests,residence_type,establishment_id,establishments(name)')
+      .select('report_date,created_at,total_guests,total_visitors,total_male,total_female,residence_type,establishment_id,establishments(name)')
       .eq('status', OFFICIAL_REPORT_STATUS)
       .order('report_date', { ascending: false })
       .range(offset, offset + pageSize - 1);
-    if (analysisPeriod?.queryStart) query = query.gte('report_date', analysisPeriod.queryStart).lte('report_date', analysisPeriod.queryEnd);
+    if (queryStart) query = query.gte('report_date', queryStart).lte('report_date', queryEnd);
     if (establishmentFilter) query = query.eq('establishment_id', establishmentFilter);
     return query;
   });
@@ -257,7 +267,7 @@ const getScopedData = async (supabaseAdmin, profile, scope, analysisPeriod = nul
       .eq('status', OFFICIAL_REPORT_STATUS)
       .order('report_date', { ascending: false })
       .range(offset, offset + pageSize - 1);
-    if (analysisPeriod?.queryStart) query = query.gte('report_date', analysisPeriod.queryStart).lte('report_date', analysisPeriod.queryEnd);
+    if (queryStart) query = query.gte('report_date', queryStart).lte('report_date', queryEnd);
     if (establishmentFilter) query = query.eq('establishment_id', establishmentFilter);
     return query;
   });
@@ -267,24 +277,24 @@ const getScopedData = async (supabaseAdmin, profile, scope, analysisPeriod = nul
   const { data: establishments, error: establishmentError } = await establishmentQuery;
   if (establishmentError) throw establishmentError;
   const today = todayInManila();
-  const visitorCoverage = calculateCoverage({ establishments: establishments || [], reports: visitorRows, startDate: analysisPeriod?.queryStart || '1900-01-01', endDate: analysisPeriod?.queryEnd || today, service: 'visitor', asOfDate: today });
-  const accommodationCoverage = calculateCoverage({ establishments: establishments || [], reports: accommodationRows, startDate: analysisPeriod?.queryStart || '1900-01-01', endDate: analysisPeriod?.queryEnd || today, service: 'accommodation', asOfDate: today });
+  const visitorCoverage = calculateCoverage({ establishments: establishments || [], reports: visitorRows, startDate: queryStart || '1900-01-01', endDate: queryEnd || today, service: 'visitor', asOfDate: today });
+  const accommodationCoverage = calculateCoverage({ establishments: establishments || [], reports: accommodationRows, startDate: queryStart || '1900-01-01', endDate: queryEnd || today, service: 'accommodation', asOfDate: today });
   const eligibleVisitorEstablishments = visitorCoverage.eligibleEstablishmentCount;
   const eligibleAccommodationEstablishments = accommodationCoverage.eligibleEstablishmentCount;
 
-  const monthlyMetrics = aggregateMonthlyMetrics(visitorRows, accommodationRows, eligibleVisitorEstablishments, eligibleAccommodationEstablishments, analysisPeriod ? { startDate: analysisPeriod.queryStart, endDate: analysisPeriod.queryEnd } : null, todayInManila());
-  const totalVisitors = visitorRows.reduce((sum, row) => sum + Number(row.total_guests || 0), 0);
+  const monthlyMetrics = aggregateMonthlyMetrics(visitorRows, accommodationRows, eligibleVisitorEstablishments, eligibleAccommodationEstablishments, queryStart && queryEnd ? { startDate: queryStart, endDate: queryEnd } : null, todayInManila());
+  const totalVisitors = visitorRows.reduce((sum, row) => sum + canonicalVisitorTotal(row), 0);
   const totalRooms = accommodationRows.reduce((sum, row) => sum + Number(row.total_rooms || 0), 0);
   const totalOccupied = accommodationRows.reduce((sum, row) => sum + Number(row.total_occupied_rooms || 0), 0);
   const originTotals = visitorRows.reduce((totals, row) => {
     const label = String(row.place_of_residence || row.residence_type || 'Unknown').trim() || 'Unknown';
-    totals[label] = (totals[label] || 0) + Number(row.total_guests || 0);
+    totals[label] = (totals[label] || 0) + canonicalVisitorTotal(row);
     return totals;
   }, {});
   const establishmentTotals = visitorRows.reduce((totals, row) => {
     const id = String(row.establishment_id || 'unknown');
     const current = totals[id] || { establishment_id: id, name: row.establishments?.name || 'Unknown establishment', visitors: 0 };
-    current.visitors += Number(row.total_guests || 0);
+    current.visitors += canonicalVisitorTotal(row);
     totals[id] = current;
     return totals;
   }, {});
@@ -375,7 +385,7 @@ const generate = async (apiKey, data, scope) => {
   const periodLabel = data.analysisPeriod?.periodLabel || data.analysisPeriod?.label || 'the selected reporting period';
   const periodType = data.analysisPeriod?.periodType || 'unknown';
   const periodInstruction = periodType === 'week'
-    ? `The selected period is ${periodLabel}; say selected week or Week, never selected year.`
+    ? `The selected period is ${periodLabel}; say selected week or Week, use only the selected week dates as primary evidence, and label any monthly grouping as supplementary context.`
     : periodType === 'month'
       ? `The selected period is ${periodLabel}; say selected month, never selected year.`
       : periodType === 'quarter'
@@ -547,6 +557,8 @@ const generatePerformanceResult = async (apiKey, evidence) => {
     generatedBy: `Gemini · evidence-bound (${result.modelName})`,
   };
 };
+
+export { canonicalVisitorTotal };
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });

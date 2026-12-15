@@ -695,7 +695,7 @@ export default function Reports() {
 
           <button
             type="button"
-            onClick={() => void handleAdministrativeReports(false)}
+            onClick={() => void handleAdministrativeReports(true)}
             disabled={administrativeReportLoading}
             className="col-span-1 flex w-full items-center justify-center gap-2 rounded-xl bg-[#193364] px-3 py-2 text-sm text-white hover:bg-[#10264c] disabled:cursor-wait disabled:opacity-60 sm:col-span-1 sm:w-auto sm:px-4"
           >
