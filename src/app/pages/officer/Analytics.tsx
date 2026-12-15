@@ -1211,17 +1211,20 @@ export default function Analytics() {
     .map((item, index) => ({ ...item, index, combinedActivity: item.visitors! + item.guestCheckIns! }))
     .filter((item) => item.combinedActivity > 0)
     .sort((a, b) => b.combinedActivity - a.combinedActivity)[0];
+  const seasonalEvidenceRange = getEffectivePeriodRange(analyticsPeriod);
   const seasonalFindings: AnalyticsAiAnomaly[] = seasonalPeak ? [{
-    id: `seasonality-peak-${selectedYear}`,
+    id: `seasonality-peak-${analyticsPeriod.type}-${analyticsPeriod.year}-${analyticsPeriod.type === "week" ? analyticsPeriod.week : analyticsPeriod.type === "month" ? analyticsPeriod.month : analyticsPeriod.type === "quarter" ? analyticsPeriod.quarter : "year"}`,
     anomaly_type: "Seasonal activity peak",
     severity: "low",
-    description: `The selected year recorded its highest combined reported visitor and overnight check-in activity in ${seasonalPeak.month}, with ${(seasonalPeak.visitors ?? 0).toLocaleString()} visitors and ${(seasonalPeak.guestCheckIns ?? 0).toLocaleString()} overnight guest check-ins.`,
+    description: `The selected ${getTrendPeriodLabel(analyticsPeriod)} (${seasonalEvidenceRange.startDate} to ${seasonalEvidenceRange.endDate}) recorded its highest combined reported visitor and overnight check-in activity in ${seasonalPeak.month}, with ${(seasonalPeak.visitors ?? 0).toLocaleString()} visitors and ${(seasonalPeak.guestCheckIns ?? 0).toLocaleString()} overnight guest check-ins.`,
     recommendation: "",
     detected_at: new Date().toISOString(),
     is_resolved: false,
     input_snapshot: {
       metric: "seasonality",
-      current_month: `${selectedYear}-${String(seasonalPeak.index + 1).padStart(2, "0")}`,
+      current_month: `${seasonalEvidenceRange.startDate}:${seasonalEvidenceRange.endDate}`,
+            period_label: `${getTrendPeriodLabel(analyticsPeriod)} (${seasonalEvidenceRange.startDate} to ${seasonalEvidenceRange.endDate})`,
+            analysis_period: { type: analyticsPeriod.type, selectedStartDate: seasonalEvidenceRange.startDate, selectedEndDate: seasonalEvidenceRange.endDate },
       current_value: seasonalPeak.combinedActivity,
       peak_month: seasonalPeak.month,
       visitor_value: seasonalPeak.visitors,

@@ -40,6 +40,12 @@ const change = (current, previous) => ({
   label: previous > 0 ? `${percentChange(current, previous).toFixed(1)}%` : current > 0 ? 'New activity' : 'No recorded activity',
 });
 const unique = (values) => [...new Set(values.filter(Boolean))];
+const canonicalVisitorTotal = (row) => {
+  const hasSexCounts = row.total_male != null && row.total_female != null;
+  return hasSexCounts
+    ? number(row.total_male) + number(row.total_female)
+    : number(row.total_visitors ?? row.total_guests);
+};
 
 const getRange = (body) => {
   const start = dateValue(body.startDate);
@@ -114,7 +120,7 @@ const aggregateRows = (visitorRows, accommodationRows, establishments, start, en
   };
 
   visitorRows.forEach((row) => {
-    const total = number(row.total_visitors ?? row.total_guests ?? (number(row.total_male) + number(row.total_female)));
+    const total = canonicalVisitorTotal(row);
     const date = String(row.report_date).slice(0, 10);
     add(date, total, 0); addMonth(monthKey(date), total, 0);
     addPerformance(String(row.establishment_id), 'daytour', total, 1);
@@ -140,7 +146,7 @@ const aggregateRows = (visitorRows, accommodationRows, establishments, start, en
   const expectedAccommodation = accommodationCoverage.expectedReports;
   const submittedDayTour = visitorCoverage.submittedReports;
   const submittedAccommodation = accommodationCoverage.submittedReports;
-  const visitorTotal = visitorRows.reduce((sum, row) => sum + number(row.total_visitors ?? row.total_guests ?? number(row.total_male) + number(row.total_female)), 0);
+  const visitorTotal = visitorRows.reduce((sum, row) => sum + canonicalVisitorTotal(row), 0);
   const guestCheckInTotal = accommodationRows.reduce((sum, row) => sum + number(row.total_check_ins ?? row.guest_check_ins), 0);
   const submittedEstablishmentIds = unique([...visitorEstablishments, ...accommodationEstablishments]);
 

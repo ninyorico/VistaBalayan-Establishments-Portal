@@ -46,6 +46,19 @@ test('aggregateRows prefers canonical total_visitors over legacy total_guests', 
   );
   assert.equal(source.visitorTotal, 15);
 });
+test('aggregateRows uses sex counts when stored visitor aggregates are stale', () => {
+  const source = aggregateRows(
+    [{ establishment_id: 'a', report_date: '2026-11-02', total_visitors: 109, total_guests: 109, total_male: 40, total_female: 50 }],
+    [],
+    [{ id: 'a', name: 'Day Tour A', reporting_mode: 'visitor', status: 'active' }],
+    '2026-11-01',
+    '2026-11-02',
+  );
+  assert.equal(source.visitorTotal, 90);
+  assert.equal(source.daily[0].dayTourVisits, 90);
+  assert.equal(source.performance[0].currentActivity, 90);
+});
+
 test('bundleRanges derives the containing week, month, quarter, and year', () => {
   assert.deepEqual(bundleRanges('2026-11-01'), {
     week: { start: '2026-10-26', end: '2026-11-01' },
