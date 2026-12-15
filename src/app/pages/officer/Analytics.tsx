@@ -35,7 +35,7 @@ import { classifyFeedbackDecisionSegments } from "../../../lib/customerFeedbackD
 import { buildAnalyticsAnalysis, filterAnalyticsFindings, formatCoverage, type AnalyticsFinding, type AnalyticsPattern, type AnomalySeverity, type CoverageFilter, type AnalysisEstablishment, type AnalyticsCategory, type PeriodEvidence } from "../../../lib/analyticsAnalysis";
 import { buildVisitorOriginMetrics, type OriginScope, type VisitorOriginMetric } from "../../../lib/visitorOriginMetrics";
 import { buildPerformanceScores, type PerformanceScoreRow } from "../../../lib/establishmentPerformanceScores";
-import { buildScopedSeasonalSeries, type ScopedSeasonalSeries } from "../../../lib/analyticsChartSeries";
+import { buildScopedSeasonalSeries, buildTrendBuckets, getTrendBucketKey, type ScopedSeasonalSeries } from "../../../lib/analyticsChartSeries";
 import { calculateCoverage } from "../../../lib/reportingCoverage.js";
 
 const AI_RULE_VERSION = "decision-support-v13";
@@ -250,6 +250,14 @@ const getComparisonPeriod = (period: ReportPeriodSelection, year: number): Repor
   }
   const shift = (value: string | undefined) => value ? `${year}-${value.slice(5)}` : "";
   return { ...period, year, startDate: shift(period.startDate), endDate: shift(period.endDate) };
+};
+
+const getTrendPeriodLabel = (period: ReportPeriodSelection) => {
+  if (period.type === "year") return String(period.year);
+  if (period.type === "quarter") return `Q${period.quarter} ${period.year}`;
+  if (period.type === "month") return `${new Date(2000, period.month, 1).toLocaleString("default", { month: "short" })} ${period.year}`;
+  if (period.type === "week") return `Week ${period.week}, ${period.year}`;
+  return "Custom range";
 };
 
 const getComparisonLabel = (period: ReportPeriodSelection, comparisonYear: string) =>
@@ -668,27 +676,36 @@ export default function Analytics() {
       }])
     );
 
-    const comparisonMonthlyData = Object.fromEntries(
-      aggregateMonthlyMetrics(comparisonVisitors, comparisonAccommodations, eligibleVisitorEstablishments, eligibleAccommodationEstablishments, { startDate: comparisonRange.startDate, endDate: comparisonRange.endDate }, todayInManila()).map((item) => [item.month, {
-        visitors: item.dayTourVisitors,
-        guestCheckIns: item.guestCheckIns,
-      }])
-    );
     const sortedMonthKeys = Object.keys(monthlyData).sort();
-    const calendarMonthKeys = Array.from({ length: 12 }, (_, index) => `${selectedYear}-${String(index + 1).padStart(2, "0")}`);
-    const comparisonMonthKeys = Array.from({ length: 12 }, (_, index) => `${comparisonYear}-${String(index + 1).padStart(2, "0")}`);
+    const trendBuckets = buildTrendBuckets(analyticsPeriod, selectedRange);
+    const comparisonTrendPeriod = { ...analyticsPeriod, year: Number(comparisonYear) };
+    const comparisonTrendBuckets = buildTrendBuckets(comparisonTrendPeriod, comparisonRange);
+    const aggregateTrendBuckets = <T extends { report_date: string }>(rows: T[], buckets: ReturnType<typeof buildTrendBuckets>, valueOf: (row: T) => number | null) => {
+      const totals = new Map<string, number>();
+      rows.forEach((row) => {
+        const key = getTrendBucketKey(row.report_date, buckets);
+        const value = valueOf(row);
+        if (!key || value == null || !Number.isFinite(value)) return;
+        totals.set(key, (totals.get(key) || 0) + value);
+      });
+      return totals;
+    };
+    const visitorTrendTotals = aggregateTrendBuckets(visitors, trendBuckets, (row) => row.total_guests);
+    const checkInTrendTotals = aggregateTrendBuckets(accommodations, trendBuckets, (row) => row.total_check_ins);
+    const comparisonVisitorTrendTotals = aggregateTrendBuckets(comparisonVisitors, comparisonTrendBuckets, (row) => row.total_guests);
+    const comparisonCheckInTrendTotals = aggregateTrendBuckets(comparisonAccommodations, comparisonTrendBuckets, (row) => row.total_check_ins);
     const scopedEstablishments = establishments.filter((item) => selectedEstablishmentIds.includes(item.id));
-    const scopedSeasonal = buildScopedSeasonalSeries(calendarMonthKeys, scopedEstablishments, visitors, accommodations);
-    const scopedComparison = buildScopedSeasonalSeries(comparisonMonthKeys, scopedEstablishments, comparisonVisitors, comparisonAccommodations);
-    const seasonalData = calendarMonthKeys.map((key, index) => ({
-      month: monthlyData[key]?.label || monthLabel(`${key}-01`),
-      visitors: monthlyData[key] ? monthlyData[key].visitors : null,
-      guestCheckIns: monthlyData[key] ? monthlyData[key].guestCheckIns : null,
-      guestNights: monthlyData[key] ? monthlyData[key].guestNights : null,
-      comparisonVisitors: comparisonMonthlyData[comparisonMonthKeys[index]] ? comparisonMonthlyData[comparisonMonthKeys[index]].visitors : null,
-      comparisonGuestCheckIns: comparisonMonthlyData[comparisonMonthKeys[index]] ? comparisonMonthlyData[comparisonMonthKeys[index]].guestCheckIns : null,
-      ...(selectedEstablishmentIds.length > 1 ? Object.fromEntries(Object.entries(scopedSeasonal.rows[index]).filter(([name]) => name !== "month")) : {}),
-      ...(selectedEstablishmentIds.length > 1 ? Object.fromEntries(Object.entries(scopedComparison.rows[index]).filter(([name]) => name !== "month").map(([name, value]) => [`comparison:${name}`, value])) : {}),
+    const scopedSeasonal = buildScopedSeasonalSeries(trendBuckets.map((bucket) => bucket.key), scopedEstablishments, visitors, accommodations, (date) => getTrendBucketKey(date, trendBuckets));
+    const scopedComparison = buildScopedSeasonalSeries(comparisonTrendBuckets.map((bucket) => bucket.key), scopedEstablishments, comparisonVisitors, comparisonAccommodations, (date) => getTrendBucketKey(date, comparisonTrendBuckets));
+    const seasonalData = trendBuckets.map((bucket, index) => ({
+      month: bucket.label,
+      visitors: visitorTrendTotals.has(bucket.key) ? visitorTrendTotals.get(bucket.key)! : null,
+      guestCheckIns: checkInTrendTotals.has(bucket.key) ? checkInTrendTotals.get(bucket.key)! : null,
+      guestNights: null,
+      comparisonVisitors: comparisonTrendBuckets[index] && comparisonVisitorTrendTotals.has(comparisonTrendBuckets[index].key) ? comparisonVisitorTrendTotals.get(comparisonTrendBuckets[index].key) ?? null : null,
+      comparisonGuestCheckIns: comparisonTrendBuckets[index] && comparisonCheckInTrendTotals.has(comparisonTrendBuckets[index].key) ? comparisonCheckInTrendTotals.get(comparisonTrendBuckets[index].key) ?? null : null,
+      ...(selectedEstablishmentIds.length > 1 ? Object.fromEntries(Object.entries(scopedSeasonal.rows[index] || {}).filter(([name]) => name !== "month")) : {}),
+      ...(selectedEstablishmentIds.length > 1 ? Object.fromEntries(Object.entries(scopedComparison.rows[index] || {}).filter(([name]) => name !== "month").map(([name, value]) => [`comparison:${name}`, value])) : {}),
     }));
 
     const visitorsByEstablishment: Record<string, { id: string; name: string; visitors: number; monthly: Record<string, number>; reportCounts: Record<string, number> }> = {};
@@ -1403,7 +1420,7 @@ export default function Analytics() {
           <div className="flex min-w-0 items-center gap-3">
             <span className="analytics-title-icon"><TrendingUp aria-hidden="true" /></span>
             <div>
-              <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Tourism Trends and Seasonal Patterns ({getAnalyticsYearRange(selectedYear).label})</h3>
+              <h3 className="text-base font-semibold text-gray-900 sm:text-lg">Tourism Trends and Seasonal Patterns ({getTrendPeriodLabel(analyticsPeriod)})</h3>
             </div>
           </div>
         </div>
@@ -1433,7 +1450,7 @@ export default function Analytics() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={true} horizontal={true} />
-                <XAxis dataKey="month" interval={0} tickFormatter={seasonalTickLabel} height={32} tickMargin={8} padding={{ left: 0, right: 0 }} />
+                <XAxis dataKey="month" interval={0} tickFormatter={(value, index) => analyticsPeriod.type === "year" ? seasonalTickLabel(String(value), index) : String(value)} height={32} tickMargin={8} padding={{ left: 0, right: 0 }} />
                 <YAxis width={52} />
               <Tooltip />
               <Legend />
