@@ -112,22 +112,6 @@ type AnalyticsDemoRatingRow = {
   is_simulated: boolean;
 };
 
-type AnalyticsDemoVisitorReport = {
-  establishment_id: string;
-  report_date: string;
-  total_guests: number | null;
-  total_visitors?: number | null;
-  total_male?: number | null;
-  total_female?: number | null;
-  male_visitors?: number | null;
-  female_visitors?: number | null;
-  residence_type: string | null;
-  place_of_residence: string | null;
-  reporting_year: number;
-  simulation_label: string;
-  is_simulated: boolean;
-};
-
 type AnalyticsDemoAccommodationReport = {
   establishment_id: string;
   report_date: string;
@@ -589,8 +573,6 @@ export default function Analytics() {
     const scopedAiInsightQuery = selectedEstablishmentIds.length ? aiInsightQuery.in("establishment_id", selectedEstablishmentIds) : aiInsightQuery.is("establishment_id", null);
     const feedbackSummaryQuery = supabase.from("establishment_rating_summaries").select("establishment_id,average_rating,rating_count,positive_rating_percentage,customer_satisfaction_score,feedback_eligibility");
     const demoRatingQuery = supabase.from("analytics_demo_ratings").select("establishment_id,service_category,rating,reporting_year,simulation_label,is_simulated").eq("reporting_year", performancePeriod.year);
-    const demoVisitorQuery = supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceRange.startDate).lte("report_date", performanceRange.endDate);
-    const demoComparisonVisitorQuery = supabase.from("analytics_demo_visitor_reports").select("establishment_id,report_date,total_guests,residence_type,place_of_residence,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceComparisonRange.startDate).lte("report_date", performanceComparisonRange.endDate);
     const demoAccommodationQuery = supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_rooms,total_occupied_rooms,total_check_ins,total_guest_nights,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceRange.startDate).lte("report_date", performanceRange.endDate);
     const demoComparisonAccommodationQuery = supabase.from("analytics_demo_accommodation_reports").select("establishment_id,report_date,total_check_ins,reporting_year,simulation_label,is_simulated").eq("is_simulated", true).gte("report_date", performanceComparisonRange.startDate).lte("report_date", performanceComparisonRange.endDate);
 
@@ -604,8 +586,6 @@ export default function Analytics() {
       aiInsightResult,
       feedbackSummaryResult,
       demoRatingResult,
-      demoVisitorResult,
-      demoComparisonVisitorResult,
       demoAccommodationResult,
       demoComparisonAccommodationResult,
     ] = await Promise.all([
@@ -646,8 +626,6 @@ export default function Analytics() {
       scopedAiInsightQuery,
       feedbackSummaryQuery,
       demoRatingQuery,
-      demoVisitorQuery,
-      demoComparisonVisitorQuery,
       demoAccommodationQuery,
       demoComparisonAccommodationQuery,
     ]);
@@ -695,12 +673,10 @@ export default function Analytics() {
     const scopeRows = <T extends { establishment_id: string }>(rows: T[], ids: string[]) => ids.length === 0 ? rows : rows.filter((row) => ids.includes(row.establishment_id));
     const visitors = scopeRows(allVisitors, selectedEstablishmentIds);
     const accommodations = scopeRows(allAccommodations, selectedEstablishmentIds);
-    const demoVisitors = (demoVisitorResult.data || []) as unknown as AnalyticsDemoVisitorReport[];
-    const demoComparisonVisitors = (demoComparisonVisitorResult.data || []) as unknown as AnalyticsDemoVisitorReport[];
     const demoAccommodations = (demoAccommodationResult.data || []) as unknown as AnalyticsDemoAccommodationReport[];
     const demoComparisonAccommodations = (demoComparisonAccommodationResult.data || []) as unknown as AnalyticsDemoAccommodationReport[];
-    const performanceVisitors: VisitorReport[] = [...((performanceVisitorResult.data || []) as unknown as VisitorReport[]), ...demoVisitors];
-    const performanceComparisonVisitors: VisitorReport[] = [...((performancePriorVisitorResult.data || []) as unknown as VisitorReport[]), ...demoComparisonVisitors];
+    const performanceVisitors: VisitorReport[] = ((performanceVisitorResult.data || []) as unknown as VisitorReport[]);
+    const performanceComparisonVisitors: VisitorReport[] = ((performancePriorVisitorResult.data || []) as unknown as VisitorReport[]);
     const performanceAccommodations: AccommodationReport[] = [...((performanceAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoAccommodations];
     const performanceComparisonAccommodations: AccommodationReport[] = [...((performancePriorAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoComparisonAccommodations];
     const comparisonVisitors = scopeRows((comparisonVisitorResult.data || []) as unknown as VisitorReport[], selectedEstablishmentIds);
@@ -920,10 +896,12 @@ export default function Analytics() {
     const currentOrigins = aggregateOrigins(originVisitors);
     const previousOrigins = aggregateOrigins(originComparisonVisitors);
     const originKeys = new Set([...currentOrigins.counts.keys(), ...previousOrigins.counts.keys()]);
+    const currentOriginDataAvailable = currentOrigins.counts.size > 0;
+    const previousOriginDataAvailable = previousOrigins.counts.size > 0;
     const originMetrics = buildVisitorOriginMetrics([...originKeys].map((key) => {
       const current = currentOrigins.counts.get(key);
       const previous = previousOrigins.counts.get(key);
-      return { origin: current?.origin || previous?.origin || key, scope: current?.scope || previous?.scope || "Domestic", currentVisitors: current?.visitors || 0, previousVisitors: previous?.visitors || 0, currentObserved: Boolean(current), previousObserved: Boolean(previous) };
+      return { origin: current?.origin || previous?.origin || key, scope: current?.scope || previous?.scope || "Domestic", currentVisitors: current?.visitors || 0, previousVisitors: previous?.visitors || 0, currentObserved: currentOriginDataAvailable, previousObserved: previousOriginDataAvailable };
     }), {
       currentTotalVisitors: currentOrigins.total,
       previousTotalVisitors: previousOrigins.total,
@@ -1712,7 +1690,7 @@ export default function Analytics() {
                 <td className="px-2 py-2 text-xs font-semibold text-gray-500 sm:px-3 sm:py-2"><span className="analytics-origin-rank">{safeOriginPage * originPageSize + index + 1}</span></td>
                 <td className="px-2 py-2 text-xs font-medium text-gray-900 sm:px-3 sm:py-2">{origin.origin}</td>
                 <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.scope}</td>
-                <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.currentVisitors.toLocaleString()}</td>
+                <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.currentObserved ? origin.currentVisitors.toLocaleString() : "N/A"}</td>
                 <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.previousObserved ? origin.previousVisitors.toLocaleString() : "N/A"}</td>
                 <td className="px-2 py-2 text-xs font-medium sm:px-3 sm:py-2"><span className={`analytics-origin-change ${origin.absoluteChange !== null && origin.absoluteChange >= 0 ? "is-positive" : "is-negative"}`}>{origin.previousObserved && origin.absoluteChange !== null ? `${origin.absoluteChange >= 0 ? "+" : ""}${origin.absoluteChange.toLocaleString()}` : "N/A"}</span></td>
                 <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2"><div className="flex items-center gap-2"><span className="shrink-0 tabular-nums">{origin.marketShare.toFixed(1)}%</span><div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#D5DCE5]" aria-hidden="true"><span className="block h-full rounded-full bg-[#193364]" style={{ width: `${Math.min(100, Math.max(0, origin.marketShare))}%` }} /></div></div></td>

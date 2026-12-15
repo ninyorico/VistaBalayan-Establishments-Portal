@@ -48,6 +48,23 @@ describe("visitor origin metrics", () => {
     expect(result.rows.find((row) => row.origin === "Decrease to zero")).toMatchObject({ currentVisitors: 0, previousVisitors: 100, absoluteChange: -100, growthRate: -100 });
     expect(result.rows.find((row) => row.origin === "Both zero")).toMatchObject({ currentVisitors: 0, previousVisitors: 0, absoluteChange: 0, growthRate: null });
   });
+  it("treats absent origins as zero when both periods have comparable origin data and retains prior-only origins", () => {
+    const result = buildVisitorOriginMetrics([
+      { origin: "Manila", scope: "Domestic", currentVisitors: 117170, previousVisitors: 0, currentObserved: true, previousObserved: true },
+      { origin: "Pasay", scope: "Domestic", currentVisitors: 0, previousVisitors: 100, currentObserved: true, previousObserved: true },
+    ], { currentTotalVisitors: 117170, previousTotalVisitors: 100, currentObserved: true, previousObserved: true });
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows.find((row) => row.origin === "Manila")).toMatchObject({ currentVisitors: 117170, previousVisitors: 0, absoluteChange: 117170 });
+    expect(result.rows.find((row) => row.origin === "Pasay")).toMatchObject({ currentVisitors: 0, previousVisitors: 100, absoluteChange: -100 });
+  });
+
+  it("keeps the comparison unavailable when no comparable origin data exists", () => {
+    const result = buildVisitorOriginMetrics([
+      { origin: "Manila", scope: "Domestic", currentVisitors: 117170, previousVisitors: 0, currentObserved: true, previousObserved: false },
+    ], { currentTotalVisitors: 117170, previousTotalVisitors: 0, currentObserved: true, previousObserved: false });
+    expect(result.rows[0]).toMatchObject({ currentVisitors: 117170, previousObserved: false, absoluteChange: null, growthRate: null });
+  });
+
   it("does not classify a small new origin as proven emerging growth", () => {
     const result = buildVisitorOriginMetrics([
       { origin: "Small new origin", scope: "Domestic", currentVisitors: 99, previousVisitors: 0 },
