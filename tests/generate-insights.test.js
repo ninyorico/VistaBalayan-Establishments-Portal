@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canonicalVisitorTotal } from './generate-insights.js';
+import { canonicalVisitorTotal } from '../api/generate-insights.js';
 
 test('canonicalVisitorTotal ignores stale aggregate when sex counts are present', () => {
   assert.equal(canonicalVisitorTotal({ total_visitors: 109, total_guests: 109, total_male: 40, total_female: 50 }), 90);
