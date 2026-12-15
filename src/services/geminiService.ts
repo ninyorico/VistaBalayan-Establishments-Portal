@@ -17,6 +17,8 @@ type Anomaly = {
 }
 
 type AnalysisContext = {
+  periodType?: string
+  periodLabel?: string
   selectedStartDate?: string
   selectedEndDate?: string
   comparisonStartDate?: string

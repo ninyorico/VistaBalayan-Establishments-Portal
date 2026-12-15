@@ -234,8 +234,9 @@ const getAnalyticsYearRange = (year: string) => ({
 const getEffectivePeriodRange = (period: ReportPeriodSelection) => {
   const range = getReportPeriodRange(period);
   const today = todayInManila();
-  // An incomplete current year is compared on an equivalent year-to-date basis.
-  if (period.type === "year" && String(period.year) === today.slice(0, 4) && range.endDate > today) {
+  // Never present future dates as reported data. This applies to a current
+  // year, quarter, month, week, or custom range—not only a current year.
+  if (range.startDate <= today && range.endDate > today) {
     return { ...range, endDate: today };
   }
   return range;
@@ -243,7 +244,17 @@ const getEffectivePeriodRange = (period: ReportPeriodSelection) => {
 
 const getComparisonPeriod = (period: ReportPeriodSelection, year: number): ReportPeriodSelection => {
   const currentRange = getEffectivePeriodRange(period);
-  if (period.type !== "custom" && period.type !== "year") return { ...period, year };
+  if (period.type !== "custom" && period.type !== "year") {
+    const originalRange = getReportPeriodRange(period);
+    const comparison = { ...period, year };
+    // Preserve the current-period reporting cutoff for an equivalent prior
+    // period. For example, Dec 1–15, 2026 compares with Dec 1–15, 2025.
+    if (currentRange.endDate !== originalRange.endDate) {
+      const shiftedEndDate = `${year}-${currentRange.endDate.slice(5)}`;
+      return { ...comparison, endDate: shiftedEndDate };
+    }
+    return comparison;
+  }
   if (period.type === "year") {
     const isIncompleteYear = currentRange.endDate !== `${period.year}-12-31`;
     return { ...period, year, startDate: `${year}-01-01`, endDate: isIncompleteYear ? `${year}-${currentRange.endDate.slice(5)}` : `${year}-12-31` };
@@ -265,7 +276,13 @@ const getComparisonLabel = (period: ReportPeriodSelection, comparisonYear: strin
 const getEffectiveComparisonRange = (period: ReportPeriodSelection, year: number) => {
   const comparison = getComparisonPeriod(period, year);
   const range = getEffectivePeriodRange(comparison);
-  return period.type === "year" && comparison.endDate ? { ...range, endDate: comparison.endDate } : range;
+  if (period.type === "year" && comparison.endDate) return { ...range, endDate: comparison.endDate };
+  const currentRange = getEffectivePeriodRange(period);
+  const originalRange = getReportPeriodRange(period);
+  if (period.type !== "custom" && currentRange.endDate !== originalRange.endDate) {
+    return { ...range, endDate: `${year}-${currentRange.endDate.slice(5)}` };
+  }
+  return range;
 };
 
 const aiFindingMatchesPeriod = (anomaly: AnalyticsAiAnomaly, period: ReportPeriodSelection) => {
@@ -279,7 +296,7 @@ const aiFindingMatchesPeriod = (anomaly: AnalyticsAiAnomaly, period: ReportPerio
   return monthStart <= range.endDate && monthEnd >= range.startDate;
 };
 
-const aiRecommendationMatchesPeriod = (insight: AnalyticsAiInsight, period: ReportPeriodSelection) => {
+const aiRecommendationMatchesPeriod = (insight: AnalyticsAiInsight, period: ReportPeriodSelection, comparisonYear: number) => {
   const snapshot = insight.input_snapshot || {};
   const month = snapshot.current_month;
   if (typeof month === "string" && /^\d{4}-\d{2}$/.test(month)) {
@@ -296,8 +313,15 @@ const aiRecommendationMatchesPeriod = (insight: AnalyticsAiInsight, period: Repo
     const savedStart = String(saved.selectedStartDate || saved.queryStart || "");
     const savedEnd = String(saved.selectedEndDate || saved.queryEnd || "");
     if (savedStart && savedEnd) {
-      const range = getReportPeriodRange(period);
-      if (savedEnd < range.startDate || savedStart > range.endDate) return false;
+      const range = getEffectivePeriodRange(period);
+      // AI findings are period-specific. Overlap is insufficient because it
+      // can keep a stale finding generated for another comparison year.
+      if (savedStart !== range.startDate || savedEnd !== range.endDate) return false;
+      const savedComparisonStart = String(saved.comparisonStartDate || "");
+      const savedComparisonEnd = String(saved.comparisonEndDate || "");
+      if (!savedComparisonStart || !savedComparisonEnd) return false;
+      const comparisonRange = getEffectiveComparisonRange(period, comparisonYear);
+      if (savedComparisonStart !== comparisonRange.startDate || savedComparisonEnd !== comparisonRange.endDate) return false;
     }
   }
   return true;
@@ -987,6 +1011,8 @@ export default function Analytics() {
       const selectedRange = getEffectivePeriodRange(analyticsPeriod);
       const comparisonRange = getEffectiveComparisonRange(analyticsPeriod, Number(comparisonYear));
       await geminiService.refreshAllData({
+        periodType: analyticsPeriod.type,
+        periodLabel: getTrendPeriodLabel(analyticsPeriod),
         selectedStartDate: selectedRange.startDate,
         selectedEndDate: selectedRange.endDate,
         comparisonStartDate: comparisonRange.startDate,
@@ -1307,7 +1333,7 @@ export default function Analytics() {
         return metrics.includes(metric)
           && recommendationSupportsMetric(candidate, metric as any)
           && recommendationSupportsPeriod(candidate)
-          && aiRecommendationMatchesPeriod(candidate, analyticsPeriod)
+          && aiRecommendationMatchesPeriod(candidate, analyticsPeriod, Number(comparisonYear))
           && isEvidenceBoundRecommendation(candidate.recommended_action, metric as any);
       }),
       recommendationAssignments.usedCandidateIds,
