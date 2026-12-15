@@ -26,7 +26,7 @@ import { AiAnomalyCard, AiRecommendationCard, type AiDecisionSupport } from "../
 import { MAX_AI_ITEMS } from "../../../lib/aiInsights";
 import ReportPeriodFilter from "../../components/ReportPeriodFilter";
 import AnalyticsSkeleton from "../../components/AnalyticsSkeleton";
-import { getReportPeriodRange, type ReportPeriodSelection } from "../../../lib/reportPeriod";
+import { getElapsedYearComparisonRanges, getReportPeriodRange, type ReportPeriodSelection } from "../../../lib/reportPeriod";
 import { geminiService } from "../../../services/geminiService";
 import { assignRecommendationsToAnomalies, deduplicateStandaloneRecommendations, isEvidenceBoundRecommendation, recommendationSupportsMetric, recommendationSupportsPeriod } from "../../../lib/aiRecommendationIntegrity";
 import { selectTourismRecommendationStrategies } from "../../../lib/tourismRecommendationStrategies.js";
@@ -54,6 +54,7 @@ interface AnalyticsData {
   topOrigin: { location: string; percentage: number };
   growthRate: number | null;
   comparisonLabel: string;
+  elapsedYearComparison: ElapsedYearComparisonSummary | null;
   originComparisonLabel: string;
   comparisonRankings: { name: string; current: number; comparison: number; change: number | null }[];
   customerFeedback: CustomerFeedbackRow[];
@@ -81,6 +82,24 @@ type CustomerFeedbackRow = {
   positive_rating_percentage: number | null;
   customer_satisfaction_score: number | null;
   feedback_eligibility: string;
+};
+
+type ElapsedCoverageSummary = {
+  expectedReports: number | null;
+  submittedReports: number | null;
+  coveragePercent: number | null;
+};
+
+type ElapsedYearComparisonSummary = {
+  selectedStartDate: string;
+  selectedEndDate: string;
+  comparisonStartDate: string;
+  comparisonEndDate: string;
+  selectedDays: number;
+  comparisonDays: number;
+  isElapsedComparison: boolean;
+  dayTour: { selected: ElapsedCoverageSummary; comparison: ElapsedCoverageSummary };
+  accommodation: { selected: ElapsedCoverageSummary; comparison: ElapsedCoverageSummary };
 };
 
 type AnalyticsDemoRatingRow = {
@@ -143,6 +162,47 @@ function ChartCallout({ viewBox, title, color, align = "center" }: ChartCalloutP
     </text>
   );
 }
+
+function ElapsedYearComparisonPanel({ summary }: { summary: ElapsedYearComparisonSummary | null }) {
+  if (!summary) return null;
+  const dateLabel = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const metricValue = (value: number | null, suffix = "") => value == null ? "N/A" : `${value.toLocaleString()}${suffix}`;
+  const coverageValue = (value: number | null) => value == null ? "N/A" : `${value.toFixed(1)}%`;
+  const status = summary.isElapsedComparison
+    ? "Incomplete year (YTD) — equivalent elapsed reporting dates."
+    : summary.selectedDays === summary.comparisonDays
+      ? "Completed calendar years — full reporting periods."
+      : "Completed calendar years — leap-day difference is retained.";
+  const metrics = [
+    { label: "Day-tour", current: summary.dayTour.selected, comparison: summary.dayTour.comparison },
+    { label: "Accommodation", current: summary.accommodation.selected, comparison: summary.accommodation.comparison },
+  ];
+  return (
+    <section className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm" aria-label="Equivalent elapsed-year comparison">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h4 className="text-sm font-semibold text-slate-900">Equivalent elapsed-year comparison</h4>
+          <p className="mt-1 text-xs text-slate-600">Selected: {dateLabel(summary.selectedStartDate)} – {dateLabel(summary.selectedEndDate)} ({summary.selectedDays} {summary.selectedDays === 1 ? "day" : "days"})</p>
+          <p className="text-xs text-slate-600">Comparison: {dateLabel(summary.comparisonStartDate)} – {dateLabel(summary.comparisonEndDate)} ({summary.comparisonDays} {summary.comparisonDays === 1 ? "day" : "days"} compared)</p>
+        </div>
+        <span className="inline-flex w-fit rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900">{status}</span>
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {metrics.map((metric) => (
+          <div key={metric.label} className="rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
+            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">{metric.label} reporting coverage</p>
+            <div className="mt-2 grid grid-cols-2 gap-3 text-xs text-slate-700">
+              <div><span className="block text-slate-500">Selected</span><strong className="block text-sm text-slate-900">{metricValue(metric.current.submittedReports)} / {metricValue(metric.current.expectedReports)}</strong><span>{coverageValue(metric.current.coveragePercent)} coverage</span></div>
+              <div><span className="block text-slate-500">Comparison</span><strong className="block text-sm text-slate-900">{metricValue(metric.comparison.submittedReports)} / {metricValue(metric.comparison.expectedReports)}</strong><span>{coverageValue(metric.comparison.coveragePercent)} coverage</span></div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Submitted / expected required reports. Coverage uses eligible establishments, inclusive report dates, and the same effective ranges used by the chart and totals. N/A means no reporting obligation was expected.</p>
+    </section>
+  );
+}
+
 
 type VisitorReport = {
   establishment_id: string;
@@ -247,17 +307,14 @@ const getComparisonPeriod = (period: ReportPeriodSelection, year: number): Repor
   if (period.type !== "custom" && period.type !== "year") {
     const originalRange = getReportPeriodRange(period);
     const comparison = { ...period, year };
-    // Preserve the current-period reporting cutoff for an equivalent prior
-    // period. For example, Dec 1–15, 2026 compares with Dec 1–15, 2025.
     if (currentRange.endDate !== originalRange.endDate) {
-      const shiftedEndDate = `${year}-${currentRange.endDate.slice(5)}`;
-      return { ...comparison, endDate: shiftedEndDate };
+      return { ...comparison, endDate: `${year}-${currentRange.endDate.slice(5)}` };
     }
     return comparison;
   }
   if (period.type === "year") {
-    const isIncompleteYear = currentRange.endDate !== `${period.year}-12-31`;
-    return { ...period, year, startDate: `${year}-01-01`, endDate: isIncompleteYear ? `${year}-${currentRange.endDate.slice(5)}` : `${year}-12-31` };
+    const elapsed = getElapsedYearComparisonRanges(period.year, year, todayInManila());
+    return { ...period, year, startDate: elapsed.comparison.startDate, endDate: elapsed.comparison.endDate };
   }
   const shift = (value: string | undefined) => value ? `${year}-${value.slice(5)}` : "";
   return { ...period, year, startDate: shift(period.startDate), endDate: shift(period.endDate) };
@@ -273,10 +330,24 @@ const getTrendPeriodLabel = (period: ReportPeriodSelection) => {
 
 const getComparisonLabel = (period: ReportPeriodSelection, comparisonYear: string) =>
   period.type === "year" ? `Year ${comparisonYear}` : `${period.type === "quarter" ? `Q${period.quarter}` : period.type === "month" ? new Date(2000, period.month, 1).toLocaleString("default", { month: "short" }) : period.type === "week" ? `Week ${period.week}` : "Custom range"} ${comparisonYear}`;
+const inclusiveDays = (startDate: string, endDate: string) => {
+  const start = new Date(`${startDate}T00:00:00Z`).getTime();
+  const end = new Date(`${endDate}T00:00:00Z`).getTime();
+  return Number.isFinite(start) && Number.isFinite(end) && end >= start ? Math.floor((end - start) / 86400000) + 1 : 0;
+};
+const getEffectiveSelectedRange = (period: ReportPeriodSelection, comparisonYear?: number) => {
+  if (period.type === "year" && Number.isFinite(comparisonYear)) {
+    return getElapsedYearComparisonRanges(period.year, Number(comparisonYear), todayInManila()).selected;
+  }
+  return getEffectivePeriodRange(period);
+};
+
 const getEffectiveComparisonRange = (period: ReportPeriodSelection, year: number) => {
+  if (period.type === "year") {
+    return getElapsedYearComparisonRanges(period.year, year, todayInManila()).comparison;
+  }
   const comparison = getComparisonPeriod(period, year);
   const range = getEffectivePeriodRange(comparison);
-  if (period.type === "year" && comparison.endDate) return { ...range, endDate: comparison.endDate };
   const currentRange = getEffectivePeriodRange(period);
   const originalRange = getReportPeriodRange(period);
   if (period.type !== "custom" && currentRange.endDate !== originalRange.endDate) {
@@ -313,7 +384,7 @@ const aiRecommendationMatchesPeriod = (insight: AnalyticsAiInsight, period: Repo
     const savedStart = String(saved.selectedStartDate || saved.queryStart || "");
     const savedEnd = String(saved.selectedEndDate || saved.queryEnd || "");
     if (savedStart && savedEnd) {
-      const range = getEffectivePeriodRange(period);
+      const range = getEffectiveSelectedRange(period, comparisonYear);
       // AI findings are period-specific. Overlap is insufficient because it
       // can keep a stale finding generated for another comparison year.
       if (savedStart !== range.startDate || savedEnd !== range.endDate) return false;
@@ -343,6 +414,7 @@ export default function Analytics() {
     topOrigin: { location: "", percentage: 0 },
     growthRate: null,
     comparisonLabel: "",
+    elapsedYearComparison: null,
     originComparisonLabel: "",
     comparisonRankings: [],
     customerFeedback: [],
@@ -414,7 +486,7 @@ export default function Analytics() {
     } else {
       setLoading(true);
     }
-    const selectedRange = getEffectivePeriodRange(analyticsPeriod);
+    const selectedRange = getEffectiveSelectedRange(analyticsPeriod, Number(comparisonYear));
     const comparisonRange = getEffectiveComparisonRange(analyticsPeriod, Number(comparisonYear));
     const originRange = getEffectivePeriodRange(originPeriod);
     const originComparisonRange = getEffectiveComparisonRange(originPeriod, originPeriod.year - 1);
@@ -618,6 +690,33 @@ export default function Analytics() {
     const performanceComparisonAccommodations: AccommodationReport[] = [...((performancePriorAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoComparisonAccommodations];
     const comparisonVisitors = scopeRows((comparisonVisitorResult.data || []) as unknown as VisitorReport[], selectedEstablishmentIds);
     const comparisonAccommodations = scopeRows((comparisonAccommodationResult.data || []) as unknown as AccommodationReport[], selectedEstablishmentIds);
+    const elapsedYearComparison = analyticsPeriod.type === "year" ? getElapsedYearComparisonRanges(analyticsPeriod.year, Number(comparisonYear), todayInManila()) : null;
+    const coverageSummary = (establishmentRows: Establishment[], reports: Array<{ establishment_id: string; report_date: string }>, startDate: string, endDate: string, service: "visitor" | "accommodation"): ElapsedCoverageSummary => {
+      const coverage = calculateCoverage({ establishments: establishmentRows, reports, startDate, endDate, service });
+      const hasObligations = coverage.eligibleEstablishmentCount > 0;
+      return {
+        expectedReports: hasObligations ? coverage.expectedReports : null,
+        submittedReports: hasObligations ? coverage.submittedReports : null,
+        coveragePercent: hasObligations ? coverage.coveragePercent : null,
+      };
+    };
+    const elapsedYearSummary: ElapsedYearComparisonSummary | null = elapsedYearComparison ? {
+      selectedStartDate: selectedRange.startDate,
+      selectedEndDate: selectedRange.endDate,
+      comparisonStartDate: comparisonRange.startDate,
+      comparisonEndDate: comparisonRange.endDate,
+      selectedDays: inclusiveDays(selectedRange.startDate, selectedRange.endDate),
+      comparisonDays: inclusiveDays(comparisonRange.startDate, comparisonRange.endDate),
+      isElapsedComparison: elapsedYearComparison.isElapsedComparison,
+      dayTour: {
+        selected: coverageSummary(establishments.filter((item) => selectedEstablishmentIds.length === 0 || selectedEstablishmentIds.includes(item.id)), visitors, selectedRange.startDate, selectedRange.endDate, "visitor"),
+        comparison: coverageSummary(establishments.filter((item) => selectedEstablishmentIds.length === 0 || selectedEstablishmentIds.includes(item.id)), comparisonVisitors, comparisonRange.startDate, comparisonRange.endDate, "visitor"),
+      },
+      accommodation: {
+        selected: coverageSummary(establishments.filter((item) => selectedEstablishmentIds.length === 0 || selectedEstablishmentIds.includes(item.id)), accommodations, selectedRange.startDate, selectedRange.endDate, "accommodation"),
+        comparison: coverageSummary(establishments.filter((item) => selectedEstablishmentIds.length === 0 || selectedEstablishmentIds.includes(item.id)), comparisonAccommodations, comparisonRange.startDate, comparisonRange.endDate, "accommodation"),
+      },
+    } : null;
     const currentVisitorTotals = new Map<string, number>();
     visitors.forEach((item) => currentVisitorTotals.set(item.establishment_id, (currentVisitorTotals.get(item.establishment_id) || 0) + (item.total_guests || 0)));
     const comparisonVisitorTotals = new Map<string, number>();
@@ -983,6 +1082,7 @@ export default function Analytics() {
         monthlyData[previousMonth]?.visitors || 0
       ),
       comparisonLabel: getComparisonLabel(analyticsPeriod, comparisonYear),
+      elapsedYearComparison: elapsedYearSummary,
       originComparisonLabel: getComparisonLabel(originPeriod, String(originPeriod.year - 1)),
       comparisonRankings,
       customerFeedback,
@@ -1008,7 +1108,7 @@ export default function Analytics() {
     setRefreshingAi(true);
     setAiRefreshError(null);
     try {
-      const selectedRange = getEffectivePeriodRange(analyticsPeriod);
+      const selectedRange = getEffectiveSelectedRange(analyticsPeriod, Number(comparisonYear));
       const comparisonRange = getEffectiveComparisonRange(analyticsPeriod, Number(comparisonYear));
       await geminiService.refreshAllData({
         periodType: analyticsPeriod.type,
@@ -1456,6 +1556,7 @@ export default function Analytics() {
           <div className="analytics-trend-filter-box">
             {panelFilter("Period")}
           </div>
+          <ElapsedYearComparisonPanel summary={data.elapsedYearComparison} />
           <div className="analytics-pattern-heading mb-2 mt-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">Show pattern on this chart</p>
             <button type="button" onClick={() => setAnalysisPattern("all")} className="text-xs font-semibold text-[#193364] underline underline-offset-2">Reset chart filter</button>

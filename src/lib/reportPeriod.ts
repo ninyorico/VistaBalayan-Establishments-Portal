@@ -16,6 +16,15 @@ export const monthNames = Array.from({ length: 12 }, (_, index) =>
 
 const formatDate = (date: Date) => date.toISOString().slice(0, 10);
 
+const lastDayOfMonth = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+const equivalentYearEnd = (year: number, cutoffDate: string) => {
+  const month = Number(cutoffDate.slice(5, 7));
+  const day = Number(cutoffDate.slice(8, 10));
+  if (!month || !day) return `${year}-12-31`;
+  return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDayOfMonth(year, month - 1))).padStart(2, "0")}`;
+};
+
 export const getReportWeekRange = (year: number, week: number) => {
   const jan4 = new Date(Date.UTC(year, 0, 4));
   const jan4Day = jan4.getUTCDay() || 7;
@@ -47,6 +56,28 @@ export const getReportPeriodRange = (period: ReportPeriodSelection) => {
     };
   }
   return { startDate: `${period.year}-01-01`, endDate: `${period.year}-12-31` };
+};
+
+export const getElapsedYearComparisonRanges = (selectedYear: number, comparisonYear: number, asOfDate: string) => {
+  const cutoffYear = Number(asOfDate.slice(0, 4));
+  const selectedIsIncomplete = selectedYear === cutoffYear;
+  const comparisonIsIncomplete = comparisonYear === cutoffYear;
+  const selectedEnd = selectedIsIncomplete
+    ? asOfDate
+    : comparisonIsIncomplete
+      ? equivalentYearEnd(selectedYear, asOfDate)
+      : `${selectedYear}-12-31`;
+  const comparisonEnd = comparisonIsIncomplete
+    ? asOfDate
+    : selectedIsIncomplete
+      ? equivalentYearEnd(comparisonYear, asOfDate)
+      : `${comparisonYear}-12-31`;
+  return {
+    selected: { startDate: `${selectedYear}-01-01`, endDate: selectedEnd },
+    comparison: { startDate: `${comparisonYear}-01-01`, endDate: comparisonEnd },
+    isElapsedComparison: selectedIsIncomplete || comparisonIsIncomplete,
+    cutoffDate: selectedIsIncomplete || comparisonIsIncomplete ? asOfDate : null,
+  };
 };
 
 export const periodMatchesDate = (dateValue: string | null | undefined, period: ReportPeriodSelection) => {
