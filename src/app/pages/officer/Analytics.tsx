@@ -929,6 +929,8 @@ export default function Analytics() {
       previousTotalVisitors: previousOrigins.total,
       currentUnknownVisitors: currentOrigins.unknown,
       previousUnknownVisitors: previousOrigins.unknown,
+      currentObserved: originVisitors.length > 0,
+      previousObserved: originComparisonVisitors.length > 0,
     });
     const visitorOrigins = originMetrics.rows;
     const trendOrigins = aggregateOrigins(visitors);
@@ -1530,6 +1532,9 @@ export default function Analytics() {
   const originPageCount = Math.max(1, Math.ceil(filteredOriginRows.length / originPageSize));
   const safeOriginPage = Math.min(originPage, originPageCount - 1);
   const visibleOriginRows = filteredOriginRows.slice(safeOriginPage * originPageSize, safeOriginPage * originPageSize + originPageSize);
+  const originTotalChange = data.originSummary.currentObserved && data.originSummary.previousObserved
+    ? data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors
+    : null;
 
   return (
     <div className="analytics-page space-y-6">
@@ -1691,7 +1696,7 @@ export default function Analytics() {
         <div className="analytics-origin-kpis analytics-loading-anchor mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-busy={busySections.origins}>
           {busySections.origins && <AnalyticsSkeleton label="Visitor origin totals" variant="compact" />}
           <div className="analytics-mini-card"><span className="analytics-kpi-icon"><Users aria-hidden="true" /></span><div><p>Total visitors (current)</p><strong>{data.originSummary.currentTotalVisitors.toLocaleString()}</strong><span>Selected period</span></div></div>
-          <div className="analytics-mini-card is-positive"><span className="analytics-kpi-icon"><TrendingUp aria-hidden="true" /></span><div><p>Visitor change (absolute)</p><strong className={data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "text-emerald-700" : "text-red-700"}>{data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors >= 0 ? "+" : ""}{(data.originSummary.currentTotalVisitors - data.originSummary.previousTotalVisitors).toLocaleString()}</strong><span>Compared with {data.originComparisonLabel}</span></div></div>
+          <div className="analytics-mini-card is-positive"><span className="analytics-kpi-icon"><TrendingUp aria-hidden="true" /></span><div><p>Visitor change (absolute)</p><strong className={originTotalChange !== null && originTotalChange >= 0 ? "text-emerald-700" : "text-red-700"}>{originTotalChange === null ? "N/A" : `${originTotalChange >= 0 ? "+" : ""}${originTotalChange.toLocaleString()}`}</strong><span>Compared with {data.originComparisonLabel}</span></div></div>
           <div className="analytics-mini-card"><span className="analytics-kpi-icon"><Globe2 aria-hidden="true" /></span><div><p>Top origin</p><strong>{filteredOriginRows[0]?.origin || "N/A"}</strong><span>{filteredOriginRows[0] ? `${filteredOriginRows[0].marketShare.toFixed(1)}% share` : "No origin data"}</span></div></div>
           <div className="analytics-mini-card is-international"><span className="analytics-kpi-icon"><Plane aria-hidden="true" /></span><div><p>International share</p><strong>{data.originSummary.currentKnownVisitors > 0 ? `${((filteredOriginRows.filter((row) => row.scope === "International").reduce((sum, row) => sum + row.currentVisitors, 0) / data.originSummary.currentKnownVisitors) * 100).toFixed(1)}%` : "N/A"}</strong><span>Known-origin visitors</span></div></div>
         </div>
@@ -1709,7 +1714,7 @@ export default function Analytics() {
                 <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.scope}</td>
                 <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.currentVisitors.toLocaleString()}</td>
                 <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.previousObserved ? origin.previousVisitors.toLocaleString() : "N/A"}</td>
-                <td className="px-2 py-2 text-xs font-medium sm:px-3 sm:py-2"><span className={`analytics-origin-change ${origin.absoluteChange >= 0 ? "is-positive" : "is-negative"}`}>{origin.previousObserved ? `${origin.absoluteChange >= 0 ? "+" : ""}${origin.absoluteChange.toLocaleString()}` : "N/A"}</span></td>
+                <td className="px-2 py-2 text-xs font-medium sm:px-3 sm:py-2"><span className={`analytics-origin-change ${origin.absoluteChange !== null && origin.absoluteChange >= 0 ? "is-positive" : "is-negative"}`}>{origin.previousObserved && origin.absoluteChange !== null ? `${origin.absoluteChange >= 0 ? "+" : ""}${origin.absoluteChange.toLocaleString()}` : "N/A"}</span></td>
                 <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2"><div className="flex items-center gap-2"><span className="shrink-0 tabular-nums">{origin.marketShare.toFixed(1)}%</span><div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#D5DCE5]" aria-hidden="true"><span className="block h-full rounded-full bg-[#193364]" style={{ width: `${Math.min(100, Math.max(0, origin.marketShare))}%` }} /></div></div></td>
               </tr>) : <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">No visitor-origin data matches the selected filter.</td></tr>}
             </tbody>

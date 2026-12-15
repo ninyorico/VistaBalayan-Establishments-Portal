@@ -11,7 +11,7 @@ export type OriginMetricInput = {
 };
 
 export type VisitorOriginMetric = OriginMetricInput & {
-  absoluteChange: number;
+  absoluteChange: number | null;
   growthRate: number | null;
   marketShare: number;
   previousMarketShare: number | null;
@@ -31,6 +31,8 @@ export type OriginMetricResult = {
   previousUnknownVisitors: number;
   currentOriginCoverage: number | null;
   previousOriginCoverage: number | null;
+  currentObserved: boolean;
+  previousObserved: boolean;
 };
 
 const finite = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -61,6 +63,8 @@ export function buildVisitorOriginMetrics(inputs: OriginMetricInput[], totals: {
   previousTotalVisitors: number;
   currentUnknownVisitors?: number;
   previousUnknownVisitors?: number;
+  currentObserved?: boolean;
+  previousObserved?: boolean;
 }): OriginMetricResult {
   const currentTotalVisitors = Math.max(0, finite(totals.currentTotalVisitors));
   const previousTotalVisitors = Math.max(0, finite(totals.previousTotalVisitors));
@@ -73,21 +77,23 @@ export function buildVisitorOriginMetrics(inputs: OriginMetricInput[], totals: {
     .map((input) => {
       const currentVisitors = Math.max(0, finite(input.currentVisitors));
       const previousVisitors = Math.max(0, finite(input.previousVisitors));
-      const absoluteChange = currentVisitors - previousVisitors;
-      const growthRate = previousVisitors > 0 ? (absoluteChange / previousVisitors) * 100 : null;
+      const currentObserved = input.currentObserved !== false;
+      const previousObserved = input.previousObserved !== false;
+      const absoluteChange = currentObserved && previousObserved ? currentVisitors - previousVisitors : null;
+      const growthRate = currentObserved && previousObserved && previousVisitors > 0 ? ((currentVisitors - previousVisitors) / previousVisitors) * 100 : null;
       const marketShare = currentKnownVisitors > 0 ? (currentVisitors / currentKnownVisitors) * 100 : 0;
       const previousMarketShare = previousKnownVisitors > 0 ? (previousVisitors / previousKnownVisitors) * 100 : null;
       const isDominant = marketShare >= 30;
-      const growthDirection: VisitorOriginMetric["growthDirection"] = previousVisitors === 0
+      const growthDirection: VisitorOriginMetric["growthDirection"] = !currentObserved || !previousObserved || previousVisitors === 0
         ? "Insufficient Data"
-        : growthRate !== null && growthRate >= 20 && Math.abs(absoluteChange) >= 100
+        : growthRate !== null && absoluteChange !== null && growthRate >= 20 && Math.abs(absoluteChange) >= 100
           ? "Growing"
-          : growthRate !== null && growthRate <= -20 && Math.abs(absoluteChange) >= 100
+          : growthRate !== null && absoluteChange !== null && growthRate <= -20 && Math.abs(absoluteChange) >= 100
             ? "Declining"
             : growthRate !== null && Math.abs(growthRate) <= 5 ? "Stable" : "Insufficient Data";
-      const developmentStatus: VisitorOriginMetric["developmentStatus"] = previousVisitors === 0
-        ? currentVisitors >= 100 ? "Emerging" : "Newly observed"
-        : "Established";
+      const developmentStatus: VisitorOriginMetric["developmentStatus"] = !previousObserved || (previousVisitors === 0 && input.previousObserved !== true)
+        ? "Newly observed"
+        : currentVisitors >= 100 && previousVisitors === 0 ? "Emerging" : "Established";
       return {
         ...input,
         currentVisitors,
@@ -114,5 +120,7 @@ export function buildVisitorOriginMetrics(inputs: OriginMetricInput[], totals: {
     previousUnknownVisitors,
     currentOriginCoverage: currentTotalVisitors > 0 ? (currentKnownVisitors / currentTotalVisitors) * 100 : null,
     previousOriginCoverage: previousTotalVisitors > 0 ? (previousKnownVisitors / previousTotalVisitors) * 100 : null,
+    currentObserved: totals.currentObserved !== false,
+    previousObserved: totals.previousObserved !== false,
   };
 }

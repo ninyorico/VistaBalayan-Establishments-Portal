@@ -36,6 +36,18 @@ describe("visitor origin metrics", () => {
     expect(result.rows.find((row) => row.origin === "New origin")?.previousObserved).toBe(false);
   });
 
+  it("handles explicit zero, missing prior, decrease to zero, and both-zero records", () => {
+    const result = buildVisitorOriginMetrics([
+      { origin: "Explicit zero", scope: "Domestic", currentVisitors: 100, previousVisitors: 0, currentObserved: true, previousObserved: true },
+      { origin: "Missing prior", scope: "Domestic", currentVisitors: 100, previousVisitors: 0, currentObserved: true, previousObserved: false },
+      { origin: "Decrease to zero", scope: "Domestic", currentVisitors: 0, previousVisitors: 100, currentObserved: true, previousObserved: true },
+      { origin: "Both zero", scope: "Domestic", currentVisitors: 0, previousVisitors: 0, currentObserved: true, previousObserved: true },
+    ], { currentTotalVisitors: 200, previousTotalVisitors: 100, currentObserved: true, previousObserved: true });
+    expect(result.rows.find((row) => row.origin === "Explicit zero")).toMatchObject({ previousVisitors: 0, absoluteChange: 100, growthRate: null });
+    expect(result.rows.find((row) => row.origin === "Missing prior")).toMatchObject({ previousVisitors: 0, absoluteChange: null, growthRate: null });
+    expect(result.rows.find((row) => row.origin === "Decrease to zero")).toMatchObject({ currentVisitors: 0, previousVisitors: 100, absoluteChange: -100, growthRate: -100 });
+    expect(result.rows.find((row) => row.origin === "Both zero")).toMatchObject({ currentVisitors: 0, previousVisitors: 0, absoluteChange: 0, growthRate: null });
+  });
   it("does not classify a small new origin as proven emerging growth", () => {
     const result = buildVisitorOriginMetrics([
       { origin: "Small new origin", scope: "Domestic", currentVisitors: 99, previousVisitors: 0 },
