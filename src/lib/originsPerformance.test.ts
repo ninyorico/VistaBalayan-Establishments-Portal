@@ -27,6 +27,15 @@ describe("visitor origin metrics", () => {
     expect(result.rows[1]).toMatchObject({ isDominant: false, growthDirection: "Insufficient Data", developmentStatus: "Newly observed" });
   });
 
+  it("preserves missing prior origins separately from an observed zero", () => {
+    const result = buildVisitorOriginMetrics([
+      { origin: "Observed zero", scope: "Domestic", currentVisitors: 10, previousVisitors: 0, currentObserved: true, previousObserved: true },
+      { origin: "New origin", scope: "Domestic", currentVisitors: 10, previousVisitors: 0, currentObserved: true, previousObserved: false },
+    ], { currentTotalVisitors: 20, previousTotalVisitors: 0 });
+    expect(result.rows.find((row) => row.origin === "Observed zero")?.previousObserved).toBe(true);
+    expect(result.rows.find((row) => row.origin === "New origin")?.previousObserved).toBe(false);
+  });
+
   it("does not classify a small new origin as proven emerging growth", () => {
     const result = buildVisitorOriginMetrics([
       { origin: "Small new origin", scope: "Domestic", currentVisitors: 99, previousVisitors: 0 },

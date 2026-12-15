@@ -98,6 +98,7 @@ type ElapsedYearComparisonSummary = {
   selectedDays: number;
   comparisonDays: number;
   isElapsedComparison: boolean;
+  periodType: ReportPeriodSelection["type"];
   dayTour: { selected: ElapsedCoverageSummary; comparison: ElapsedCoverageSummary };
   accommodation: { selected: ElapsedCoverageSummary; comparison: ElapsedCoverageSummary };
 };
@@ -170,41 +171,30 @@ function ChartCallout({ viewBox, title, color, align = "center" }: ChartCalloutP
 
 function ElapsedYearComparisonPanel({ summary }: { summary: ElapsedYearComparisonSummary | null }) {
   if (!summary) return null;
-  const shortDate = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  const metricValue = (value: number | null) => value == null ? "N/A" : value.toLocaleString();
-  const coverageValue = (value: number | null) => value == null ? "N/A" : `${value.toFixed(1)}%`;
+  const dateLabel = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const status = summary.isElapsedComparison
-    ? "Incomplete year (YTD)"
-    : summary.selectedDays === summary.comparisonDays
-      ? "Completed years"
-      : "Completed years — leap-day difference";
-  const metrics = [
-    { label: "Day-tour", current: summary.dayTour.selected, comparison: summary.dayTour.comparison },
-    { label: "Accommodation", current: summary.accommodation.selected, comparison: summary.accommodation.comparison },
-  ];
+    ? "Incomplete year (YTD) — equivalent elapsed reporting dates."
+    : summary.periodType === "month"
+      ? "Selected month — equivalent comparison period."
+      : summary.periodType === "week"
+        ? "Selected week — equivalent comparison period."
+        : summary.periodType === "quarter"
+          ? "Selected quarter — equivalent comparison period."
+          : summary.selectedDays === summary.comparisonDays
+            ? "Completed calendar years — full reporting periods."
+            : "Completed calendar years — leap-day difference is retained.";
+  const title = summary.periodType === "year" ? "Equivalent elapsed-year comparison" : "Equivalent period comparison";
   return (
-    <section className="relative mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-2.5 py-2 shadow-sm sm:px-3" aria-label="Equivalent elapsed-year comparison">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h4 className="text-sm font-semibold text-slate-900">Equivalent elapsed-year comparison</h4>
-            <span className="text-[11px] font-semibold text-amber-800">• {status}</span>
-          </div>
-          <p className="mt-0.5 text-[11px] text-slate-600">{shortDate(summary.selectedStartDate)}–{shortDate(summary.selectedEndDate)}, {summary.selectedStartDate.slice(0, 4)} vs. {shortDate(summary.comparisonStartDate)}–{shortDate(summary.comparisonEndDate)}, {summary.comparisonStartDate.slice(0, 4)} <span className="whitespace-nowrap">| {summary.selectedDays} / {summary.comparisonDays} days</span></p>
-        </div>
-        <div className="grid grid-cols-1 gap-x-4 gap-y-1 text-[11px] text-slate-700 sm:grid-cols-2 lg:min-w-[430px]">
-          {metrics.map((metric) => <div key={metric.label} className="whitespace-nowrap"><span className="font-semibold text-slate-600">{metric.label}:</span> {coverageValue(metric.current.coveragePercent)} vs. {coverageValue(metric.comparison.coveragePercent)}</div>)}
-        </div>
-        <details className="shrink-0 text-xs text-slate-700">
-          <summary className="cursor-pointer rounded-lg px-2 py-1 font-semibold text-slate-700 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-violet-500">Details</summary>
-          <div className="absolute right-2 top-full z-10 mt-1 w-[min(32rem,calc(100vw-2rem))] rounded-xl bg-white p-2.5 shadow-lg ring-1 ring-slate-200" role="region" aria-label="Elapsed-year reporting details">
-            <div className="grid gap-2 sm:grid-cols-2">
-              {metrics.map((metric) => <div key={`${metric.label}-details`}><p className="font-semibold text-slate-800">{metric.label}</p><p>Selected {summary.selectedStartDate.slice(0, 4)}: <strong>{metricValue(metric.current.submittedReports)} / {metricValue(metric.current.expectedReports)}</strong> ({coverageValue(metric.current.coveragePercent)})</p><p>Comparison {summary.comparisonStartDate.slice(0, 4)}: <strong>{metricValue(metric.comparison.submittedReports)} / {metricValue(metric.comparison.expectedReports)}</strong> ({coverageValue(metric.comparison.coveragePercent)})</p></div>)}
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Coverage is submitted / expected required reports using eligible establishments, inclusive effective dates, and the same ranges used by chart totals. N/A means no reporting obligation was expected.</p>
-          </div>
-        </details>
+    <section className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-3 py-2 shadow-sm" aria-label={`${title} panel`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
+        <span className="text-[11px] font-semibold text-amber-800">{status}</span>
       </div>
+      <div className="mt-1 grid gap-0.5 text-xs text-slate-600 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-0">
+        <p>Selected: {dateLabel(summary.selectedStartDate)} – {dateLabel(summary.selectedEndDate)}</p>
+        <p>Comparison: {dateLabel(summary.comparisonStartDate)} – {dateLabel(summary.comparisonEndDate)}</p>
+      </div>
+      <p className="mt-0.5 text-xs font-semibold text-slate-700">{summary.selectedDays === summary.comparisonDays ? `${summary.selectedDays} days used for comparison` : `${summary.selectedDays} selected days vs. ${summary.comparisonDays} comparison days`}</p>
     </section>
   );
 }
@@ -311,6 +301,14 @@ const getEffectivePeriodRange = (period: ReportPeriodSelection) => {
     return { ...range, endDate: today };
   }
   return range;
+};
+
+const getComparisonYearForPeriod = (period: ReportPeriodSelection) => {
+  if (period.type === "custom" && period.startDate) {
+    const customYear = Number(period.startDate.slice(0, 4));
+    if (Number.isFinite(customYear)) return customYear - 1;
+  }
+  return period.year - 1;
 };
 
 const getComparisonPeriod = (period: ReportPeriodSelection, year: number): ReportPeriodSelection => {
@@ -499,8 +497,9 @@ export default function Analytics() {
     }
     const selectedRange = getEffectiveSelectedRange(analyticsPeriod, Number(comparisonYear));
     const comparisonRange = getEffectiveComparisonRange(analyticsPeriod, Number(comparisonYear));
+    const originComparisonYear = getComparisonYearForPeriod(originPeriod);
     const originRange = getEffectivePeriodRange(originPeriod);
-    const originComparisonRange = getEffectiveComparisonRange(originPeriod, originPeriod.year - 1);
+    const originComparisonRange = getEffectiveComparisonRange(originPeriod, originComparisonYear);
     const performanceRange = getEffectivePeriodRange(performancePeriod);
     const performanceComparisonRange = getEffectiveComparisonRange(performancePeriod, performancePeriod.year - 1);
     const sameRange = (a: { startDate: string; endDate: string }, b: { startDate: string; endDate: string }) => a.startDate === b.startDate && a.endDate === b.endDate;
@@ -706,7 +705,12 @@ export default function Analytics() {
     const performanceComparisonAccommodations: AccommodationReport[] = [...((performancePriorAccommodationResult.data || []) as unknown as AccommodationReport[]), ...demoComparisonAccommodations];
     const comparisonVisitors = scopeRows((comparisonVisitorResult.data || []) as unknown as VisitorReport[], selectedEstablishmentIds);
     const comparisonAccommodations = scopeRows((comparisonAccommodationResult.data || []) as unknown as AccommodationReport[], selectedEstablishmentIds);
-    const elapsedYearComparison = analyticsPeriod.type === "year" ? getElapsedYearComparisonRanges(analyticsPeriod.year, Number(comparisonYear), todayInManila()) : null;
+    const comparisonPanelEnabled = ["year", "month", "week", "quarter"].includes(analyticsPeriod.type);
+    const elapsedYearComparison = comparisonPanelEnabled ? {
+      isElapsedComparison: analyticsPeriod.type === "year"
+        ? getElapsedYearComparisonRanges(analyticsPeriod.year, Number(comparisonYear), todayInManila()).isElapsedComparison
+        : false,
+    } : null;
     const coverageSummary = (establishmentRows: Establishment[], reports: Array<{ establishment_id: string; report_date: string }>, startDate: string, endDate: string, service: "visitor" | "accommodation"): ElapsedCoverageSummary => {
       const coverage = calculateCoverage({ establishments: establishmentRows, reports, startDate, endDate, service });
       const hasObligations = coverage.eligibleEstablishmentCount > 0;
@@ -724,6 +728,7 @@ export default function Analytics() {
       selectedDays: inclusiveDays(selectedRange.startDate, selectedRange.endDate),
       comparisonDays: inclusiveDays(comparisonRange.startDate, comparisonRange.endDate),
       isElapsedComparison: elapsedYearComparison.isElapsedComparison,
+      periodType: analyticsPeriod.type,
       dayTour: {
         selected: coverageSummary(establishments.filter((item) => selectedEstablishmentIds.length === 0 || selectedEstablishmentIds.includes(item.id)), visitors, selectedRange.startDate, selectedRange.endDate, "visitor"),
         comparison: coverageSummary(establishments.filter((item) => selectedEstablishmentIds.length === 0 || selectedEstablishmentIds.includes(item.id)), comparisonVisitors, comparisonRange.startDate, comparisonRange.endDate, "visitor"),
@@ -918,7 +923,7 @@ export default function Analytics() {
     const originMetrics = buildVisitorOriginMetrics([...originKeys].map((key) => {
       const current = currentOrigins.counts.get(key);
       const previous = previousOrigins.counts.get(key);
-      return { origin: current?.origin || previous?.origin || key, scope: current?.scope || previous?.scope || "Domestic", currentVisitors: current?.visitors || 0, previousVisitors: previous?.visitors || 0 };
+      return { origin: current?.origin || previous?.origin || key, scope: current?.scope || previous?.scope || "Domestic", currentVisitors: current?.visitors || 0, previousVisitors: previous?.visitors || 0, currentObserved: Boolean(current), previousObserved: Boolean(previous) };
     }), {
       currentTotalVisitors: currentOrigins.total,
       previousTotalVisitors: previousOrigins.total,
@@ -1099,7 +1104,7 @@ export default function Analytics() {
       ),
       comparisonLabel: getComparisonLabel(analyticsPeriod, comparisonYear),
       elapsedYearComparison: elapsedYearSummary,
-      originComparisonLabel: getComparisonLabel(originPeriod, String(originPeriod.year - 1)),
+      originComparisonLabel: getComparisonLabel(originPeriod, String(originComparisonYear)),
       comparisonRankings,
       customerFeedback,
       feedbackThemes,
@@ -1700,8 +1705,8 @@ export default function Analytics() {
                 <td className="px-2 py-2 text-xs font-medium text-gray-900 sm:px-3 sm:py-2">{origin.origin}</td>
                 <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.scope}</td>
                 <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2">{origin.currentVisitors.toLocaleString()}</td>
-                <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.previousVisitors.toLocaleString()}</td>
-                <td className="px-2 py-2 text-xs font-medium sm:px-3 sm:py-2"><span className={`analytics-origin-change ${origin.absoluteChange >= 0 ? "is-positive" : "is-negative"}`}>{origin.absoluteChange >= 0 ? "+" : ""}{origin.absoluteChange.toLocaleString()}</span></td>
+                <td className="px-2 py-2 text-xs text-gray-600 sm:px-3 sm:py-2">{origin.previousObserved ? origin.previousVisitors.toLocaleString() : "N/A"}</td>
+                <td className="px-2 py-2 text-xs font-medium sm:px-3 sm:py-2"><span className={`analytics-origin-change ${origin.absoluteChange >= 0 ? "is-positive" : "is-negative"}`}>{origin.previousObserved ? `${origin.absoluteChange >= 0 ? "+" : ""}${origin.absoluteChange.toLocaleString()}` : "N/A"}</span></td>
                 <td className="px-2 py-2 text-xs text-gray-900 sm:px-3 sm:py-2"><div className="flex items-center gap-2"><span className="shrink-0 tabular-nums">{origin.marketShare.toFixed(1)}%</span><div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#D5DCE5]" aria-hidden="true"><span className="block h-full rounded-full bg-[#193364]" style={{ width: `${Math.min(100, Math.max(0, origin.marketShare))}%` }} /></div></div></td>
               </tr>) : <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">No visitor-origin data matches the selected filter.</td></tr>}
             </tbody>

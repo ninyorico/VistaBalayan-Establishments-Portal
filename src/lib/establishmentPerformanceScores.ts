@@ -64,7 +64,12 @@ export function buildPerformanceScores(inputs: PerformanceScoreInput[], minimumR
     };
   });
 
-  const eligibleSorted = rows.filter((row) => row.score !== null).sort((a, b) => (b.score! - a.score!) || a.name.localeCompare(b.name));
-  const ranks = new Map(eligibleSorted.map((row, index) => [row.id, index + 1]));
-  return rows.map((row) => ({ ...row, rank: ranks.get(row.id) ?? null }));
+  const ranks = new Map<string, number>();
+  for (const category of ["daytour", "overnight"] as const) {
+    const eligibleSorted = rows
+      .filter((row) => row.category === category && row.score !== null)
+      .sort((a, b) => (b.score! - a.score!) || a.name.localeCompare(b.name));
+    eligibleSorted.forEach((row, index) => ranks.set(`${category}:${row.id}`, index + 1));
+  }
+  return rows.map((row) => ({ ...row, rank: ranks.get(`${row.category}:${row.id}`) ?? null }));
 }

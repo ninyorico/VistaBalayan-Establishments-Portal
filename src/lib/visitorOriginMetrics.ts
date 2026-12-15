@@ -6,6 +6,8 @@ export type OriginMetricInput = {
   scope: Exclude<OriginScope, "Unknown">;
   currentVisitors: number;
   previousVisitors: number;
+  currentObserved?: boolean;
+  previousObserved?: boolean;
 };
 
 export type VisitorOriginMetric = OriginMetricInput & {

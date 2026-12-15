@@ -45,6 +45,19 @@ describe("Performance Dashboard Growth column", () => {
     expect(growthCell(html, "Zero Baseline Park")).toBe("+12 visitors");
   });
 
+  it("ranks within the visible service category, not across day-tour and accommodation rows", () => {
+    const rows = buildPerformanceScores([
+      { ...inputs[0], category: "daytour", averageRating: 4.5, ratingCount: 10, feedbackEligible: true },
+      { ...inputs[1], category: "daytour", averageRating: 4.5, ratingCount: 10, feedbackEligible: true },
+      { ...inputs[2], category: "overnight", previousVisitors: 10, averageRating: 4.5, ratingCount: 10, feedbackEligible: true },
+      { ...inputs[3], category: "overnight", previousVisitors: 10, averageRating: 4.5, ratingCount: 10, feedbackEligible: true },
+    ]);
+    const dayTourRows = rows.filter((row) => row.category === "daytour").sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    expect(dayTourRows[0].rank).toBe(1);
+    expect(dayTourRows[1].rank).toBe(2);
+    expect(rows.filter((row) => row.category === "overnight").every((row) => row.rank !== null)).toBe(true);
+  });
+
   it("withholds composite score and rank when no report was submitted", () => {
     const [row] = buildPerformanceScores([{
       id: "unreported",
