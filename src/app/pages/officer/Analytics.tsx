@@ -16,7 +16,7 @@ import {
 import { CalendarDays, Globe2, MapPin, Plane, RefreshCw, TrendingDown, TrendingUp, Users } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
 import { getEstablishmentReportingMode, type ReportingMode } from "../../../lib/establishmentReportForms";
-import { formatResidencePlace } from "../../../lib/reporting";
+import { formatResidencePlace, getCanonicalVisitorTotal } from "../../../lib/reporting";
 import { aggregateMonthlyMetrics, coverageConfidence } from "../../../lib/tourismMetrics.js";
 import DataState from "../../components/DataState";
 import EstablishmentPerformanceDashboard, { type PerformanceInputWithMode } from "../../components/vista/EstablishmentPerformanceDashboard";
@@ -115,6 +115,11 @@ type AnalyticsDemoVisitorReport = {
   establishment_id: string;
   report_date: string;
   total_guests: number | null;
+  total_visitors?: number | null;
+  total_male?: number | null;
+  total_female?: number | null;
+  male_visitors?: number | null;
+  female_visitors?: number | null;
   residence_type: string | null;
   place_of_residence: string | null;
   reporting_year: number;
@@ -208,6 +213,11 @@ type VisitorReport = {
   establishment_id: string;
   report_date: string;
   total_guests: number | null;
+  total_visitors?: number | null;
+  total_male?: number | null;
+  total_female?: number | null;
+  male_visitors?: number | null;
+  female_visitors?: number | null;
   residence_type: string | null;
   place_of_residence: string | null;
   establishments?: { name: string } | null;
@@ -608,6 +618,11 @@ export default function Analytics() {
           establishment_id,
           report_date,
           total_guests,
+          total_visitors,
+          total_male,
+          total_female,
+          male_visitors,
+          female_visitors,
           residence_type,
           place_of_residence,
           establishments (name)
@@ -625,7 +640,7 @@ export default function Analytics() {
           establishments (name)
         `,
       ),
-      fetchAllReports("visitor_reports", `establishment_id, report_date, total_guests, residence_type, place_of_residence`, comparisonRange),
+      fetchAllReports("visitor_reports", `establishment_id, report_date, total_guests, total_visitors, total_male, total_female, male_visitors, female_visitors, residence_type, place_of_residence`, comparisonRange),
       fetchAllReports("accommodation_reports", `establishment_id, report_date, total_check_ins`, comparisonRange),
       scopedAiAnomalyQuery,
       scopedAiInsightQuery,
@@ -637,11 +652,11 @@ export default function Analytics() {
       demoComparisonAccommodationQuery,
     ]);
     const [originVisitorResult, originComparisonResult, performanceVisitorResult, performanceAccommodationResult, performancePriorVisitorResult, performancePriorAccommodationResult] = await Promise.all([
-      sameRange(originRange, selectedRange) ? visitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests, residence_type, place_of_residence", originRange),
-      sameRange(originComparisonRange, comparisonRange) ? comparisonVisitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests, residence_type, place_of_residence", originComparisonRange),
-      sameRange(performanceRange, selectedRange) ? visitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests", performanceRange),
+      sameRange(originRange, selectedRange) ? visitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests, total_visitors, total_male, total_female, male_visitors, female_visitors, residence_type, place_of_residence", originRange),
+      sameRange(originComparisonRange, comparisonRange) ? comparisonVisitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests, total_visitors, total_male, total_female, male_visitors, female_visitors, residence_type, place_of_residence", originComparisonRange),
+      sameRange(performanceRange, selectedRange) ? visitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests, total_visitors, total_male, total_female, male_visitors, female_visitors", performanceRange),
       sameRange(performanceRange, selectedRange) ? accommodationResult : fetchAllReports("accommodation_reports", "establishment_id, report_date, total_rooms, total_occupied_rooms, total_check_ins, total_guest_nights", performanceRange),
-      sameRange(performanceComparisonRange, comparisonRange) ? comparisonVisitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests", performanceComparisonRange),
+      sameRange(performanceComparisonRange, comparisonRange) ? comparisonVisitorResult : fetchAllReports("visitor_reports", "establishment_id, report_date, total_guests, total_visitors, total_male, total_female, male_visitors, female_visitors", performanceComparisonRange),
       sameRange(performanceComparisonRange, comparisonRange) ? comparisonAccommodationResult : fetchAllReports("accommodation_reports", "establishment_id, report_date, total_check_ins", performanceComparisonRange),
     ]);
     for (const [section, result] of [["Origins", originVisitorResult], ["Origins comparison", originComparisonResult], ["Performance visitors", performanceVisitorResult], ["Performance accommodation", performanceAccommodationResult], ["Performance comparison visitors", performancePriorVisitorResult], ["Performance comparison accommodation", performancePriorAccommodationResult]] as const) {
@@ -718,9 +733,9 @@ export default function Analytics() {
       },
     } : null;
     const currentVisitorTotals = new Map<string, number>();
-    visitors.forEach((item) => currentVisitorTotals.set(item.establishment_id, (currentVisitorTotals.get(item.establishment_id) || 0) + (item.total_guests || 0)));
+    visitors.forEach((item) => currentVisitorTotals.set(item.establishment_id, (currentVisitorTotals.get(item.establishment_id) || 0) + getCanonicalVisitorTotal(item)));
     const comparisonVisitorTotals = new Map<string, number>();
-    comparisonVisitors.forEach((item) => comparisonVisitorTotals.set(item.establishment_id, (comparisonVisitorTotals.get(item.establishment_id) || 0) + (item.total_guests || 0)));
+    comparisonVisitors.forEach((item) => comparisonVisitorTotals.set(item.establishment_id, (comparisonVisitorTotals.get(item.establishment_id) || 0) + getCanonicalVisitorTotal(item)));
     const comparisonRankings = establishments.map((establishment) => {
       const current = currentVisitorTotals.get(establishment.id) || 0;
       const comparison = comparisonVisitorTotals.get(establishment.id) || 0;
@@ -737,7 +752,7 @@ export default function Analytics() {
       const visitorReportIds = new Set<string>();
       performanceVisitors.filter((item) => monthKey(item.report_date) === periodKey).forEach((item) => {
         const current = visitorTotals.get(item.establishment_id) || 0;
-        visitorTotals.set(item.establishment_id, current + (item.total_guests ?? 0));
+        visitorTotals.set(item.establishment_id, current + getCanonicalVisitorTotal(item));
         visitorReportIds.add(item.establishment_id);
       });
       const overnightTotals = new Map<string, number>();
@@ -762,7 +777,7 @@ export default function Analytics() {
       const visitorReportIds = new Set<string>();
       performanceVisitors.filter((item) => item.report_date.startsWith(`${performanceYear}-`)).forEach((item) => {
         const current = visitorTotals.get(item.establishment_id) || 0;
-        visitorTotals.set(item.establishment_id, current + (item.total_guests ?? 0));
+        visitorTotals.set(item.establishment_id, current + getCanonicalVisitorTotal(item));
         visitorReportIds.add(item.establishment_id);
       });
       const overnightTotals = new Map<string, number>();
@@ -813,9 +828,9 @@ export default function Analytics() {
       });
       return totals;
     };
-    const visitorTrendTotals = aggregateTrendBuckets(visitors, trendBuckets, (row) => row.total_guests);
+    const visitorTrendTotals = aggregateTrendBuckets(visitors, trendBuckets, (row) => getCanonicalVisitorTotal(row));
     const checkInTrendTotals = aggregateTrendBuckets(accommodations, trendBuckets, (row) => row.total_check_ins);
-    const comparisonVisitorTrendTotals = aggregateTrendBuckets(comparisonVisitors, comparisonTrendBuckets, (row) => row.total_guests);
+    const comparisonVisitorTrendTotals = aggregateTrendBuckets(comparisonVisitors, comparisonTrendBuckets, (row) => getCanonicalVisitorTotal(row));
     const comparisonCheckInTrendTotals = aggregateTrendBuckets(comparisonAccommodations, comparisonTrendBuckets, (row) => row.total_check_ins);
     const scopedEstablishments = establishments.filter((item) => selectedEstablishmentIds.includes(item.id));
     const scopedSeasonal = buildScopedSeasonalSeries(trendBuckets.map((bucket) => bucket.key), scopedEstablishments, visitors, accommodations, (date) => getTrendBucketKey(date, trendBuckets));
@@ -848,9 +863,9 @@ export default function Analytics() {
       if (!visitorsByEstablishment[id]) {
         visitorsByEstablishment[id] = { id, name, visitors: 0, monthly: {}, reportCounts: {} };
       }
-      visitorsByEstablishment[id].visitors += item.total_guests || 0;
+      visitorsByEstablishment[id].visitors += getCanonicalVisitorTotal(item);
       visitorsByEstablishment[id].monthly[key] =
-        (visitorsByEstablishment[id].monthly[key] || 0) + (item.total_guests || 0);
+        (visitorsByEstablishment[id].monthly[key] || 0) + getCanonicalVisitorTotal(item);
       visitorsByEstablishment[id].reportCounts[key] = (visitorsByEstablishment[id].reportCounts[key] || 0) + 1;
     });
 
@@ -878,7 +893,7 @@ export default function Analytics() {
       let total = 0;
       let unknown = 0;
       rows.forEach((item) => {
-        const visitors = Number(item.total_guests || 0);
+        const visitors = Number(getCanonicalVisitorTotal(item));
         total += visitors;
         const category = normalizeResidenceCategory(item);
         if (!category) {
@@ -973,11 +988,11 @@ export default function Analytics() {
         name: establishment.name,
         reportingMode: mode,
         current: {
-          daytour: buildEvidence(visitors, establishment.id, selectedRange.startDate, selectedRange.endDate, (row) => row.total_guests, "visitor"),
+          daytour: buildEvidence(visitors, establishment.id, selectedRange.startDate, selectedRange.endDate, (row) => getCanonicalVisitorTotal(row), "visitor"),
           overnight: buildEvidence(accommodations, establishment.id, selectedRange.startDate, selectedRange.endDate, (row) => row.total_check_ins, "accommodation"),
         },
         previous: {
-          daytour: buildEvidence(comparisonVisitors, establishment.id, comparisonRange.startDate, comparisonRange.endDate, (row) => row.total_guests, "visitor"),
+          daytour: buildEvidence(comparisonVisitors, establishment.id, comparisonRange.startDate, comparisonRange.endDate, (row) => getCanonicalVisitorTotal(row), "visitor"),
           overnight: buildEvidence(comparisonAccommodations, establishment.id, comparisonRange.startDate, comparisonRange.endDate, (row) => row.total_check_ins, "accommodation"),
         },
       };
@@ -995,7 +1010,7 @@ export default function Analytics() {
       const rows: PerformanceInputWithMode[] = [];
       if (mode === "visitor" || mode === "both") {
         const hasReport = performanceVisitors.some((item) => item.establishment_id === establishment.id);
-        rows.push({ id: establishment.id, name: establishment.name, serviceType: mode, category: "daytour", visitorCount: hasReport ? performanceVisitors.filter((item) => item.establishment_id === establishment.id).reduce((sum, item) => sum + Number(item.total_guests || 0), 0) : null });
+        rows.push({ id: establishment.id, name: establishment.name, serviceType: mode, category: "daytour", visitorCount: hasReport ? performanceVisitors.filter((item) => item.establishment_id === establishment.id).reduce((sum, item) => sum + Number(getCanonicalVisitorTotal(item)), 0) : null });
       }
       if (mode === "accommodation" || mode === "both") {
         const hasReport = performanceAccommodations.some((item) => item.establishment_id === establishment.id);
@@ -1009,8 +1024,8 @@ export default function Analytics() {
       const comparisonRows = row.category === "daytour" ? performanceComparisonVisitors : performanceComparisonAccommodations;
       const currentRows = sourceRows.filter((item) => item.establishment_id === row.id);
       const priorRows = comparisonRows.filter((item) => item.establishment_id === row.id);
-      const currentValue = currentRows.reduce((sum, item) => sum + Number(row.category === "daytour" ? (item as VisitorReport).total_guests || 0 : (item as AccommodationReport).total_check_ins || 0), 0);
-      const priorValue = priorRows.reduce((sum, item) => sum + Number(row.category === "daytour" ? (item as VisitorReport).total_guests || 0 : (item as AccommodationReport).total_check_ins || 0), 0);
+      const currentValue = currentRows.reduce((sum, item) => sum + Number(row.category === "daytour" ? getCanonicalVisitorTotal(item as VisitorReport) : Number((item as AccommodationReport).total_check_ins || 0)), 0);
+      const priorValue = priorRows.reduce((sum, item) => sum + Number(row.category === "daytour" ? getCanonicalVisitorTotal(item as VisitorReport) : Number((item as AccommodationReport).total_check_ins || 0)), 0);
       const feedback = feedbackSummaryRows.find((item) => item.establishment_id === row.id);
       const demoRatings = demoRatingRows
         .filter((item) => item.establishment_id === row.id && item.service_category === row.category)
@@ -1044,7 +1059,7 @@ export default function Analytics() {
       const rows: PerformanceComparisonEvidence[] = [];
       if (mode === "visitor" || mode === "both") {
         const source = performanceComparisonVisitors.filter((item) => item.establishment_id === establishment.id);
-        rows.push({ id: establishment.id, name: establishment.name, category: "daytour", visitors: source.length ? source.reduce((sum, item) => sum + Number(item.total_guests || 0), 0) : null, reportingCoverage: comparisonExpectedReports > 0 ? Math.min(100, (new Set(source.map((item) => item.report_date.slice(0, 10))).size / comparisonExpectedReports) * 100) : null });
+        rows.push({ id: establishment.id, name: establishment.name, category: "daytour", visitors: source.length ? source.reduce((sum, item) => sum + Number(getCanonicalVisitorTotal(item)), 0) : null, reportingCoverage: comparisonExpectedReports > 0 ? Math.min(100, (new Set(source.map((item) => item.report_date.slice(0, 10))).size / comparisonExpectedReports) * 100) : null });
       }
       if (mode === "accommodation" || mode === "both") {
         const source = performanceComparisonAccommodations.filter((item) => item.establishment_id === establishment.id);

@@ -75,7 +75,7 @@ export interface AccommodationSourceRecord {
 }
 
 export interface VisitorSourceRecord {
-  id: string;
+  id?: string;
   establishment_id: string;
   report_date: string;
   guest_group_name?: string | null;
@@ -208,13 +208,15 @@ const numeric = (value: unknown) => {
   return Number.isFinite(result) ? result : 0;
 };
 
-export const getVisitorCounts = (record: VisitorSourceRecord) => ({
+type VisitorTotalRecord = Pick<VisitorSourceRecord, "male_visitors" | "female_visitors" | "total_male" | "total_female" | "total_visitors" | "total_guests">;
+
+export const getVisitorCounts = (record: VisitorTotalRecord) => ({
   male: numeric(record.male_visitors ?? record.total_male),
   female: numeric(record.female_visitors ?? record.total_female),
 });
 
 /** Derive totals from the authoritative sex counts when they are present. */
-export const getCanonicalVisitorTotal = (record: VisitorSourceRecord) => {
+export const getCanonicalVisitorTotal = (record: VisitorTotalRecord) => {
   const hasMale = record.male_visitors != null || record.total_male != null;
   const hasFemale = record.female_visitors != null || record.total_female != null;
   if (hasMale || hasFemale) {

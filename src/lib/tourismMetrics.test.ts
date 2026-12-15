@@ -78,6 +78,18 @@ describe("tourism monthly metrics", () => {
     ]);
   });
 
+  it("uses sex counts when a stored visitor aggregate is stale", () => {
+    const metrics = aggregateMonthlyMetrics(
+      [{ report_date: "2025-07-15", establishment_id: "a", total_guests: 5, male_visitors: 4, female_visitors: 6 }],
+      [],
+      1,
+      0,
+      { startDate: "2025-07-01", endDate: "2025-07-31" },
+    );
+
+    expect(metrics[0].dayTourVisitors).toBe(10);
+  });
+
   it("creates a deterministic high anomaly with evidence for a 50% drop", () => {
     const metrics = aggregateMonthlyMetrics(
       [

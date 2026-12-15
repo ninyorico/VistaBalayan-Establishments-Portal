@@ -5,6 +5,15 @@ const numberOrZero = (value) => {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+const visitorTotal = (row) => {
+  const male = row.male_visitors ?? row.total_male
+  const female = row.female_visitors ?? row.total_female
+  if (male !== null && male !== undefined && female !== null && female !== undefined) {
+    return numberOrZero(male) + numberOrZero(female)
+  }
+  return numberOrZero(row.total_visitors ?? row.total_guests)
+}
+
 const monthKey = (date) => String(date || '').slice(0, 7)
 
 const daysInMonth = (key) => {
@@ -107,7 +116,7 @@ export const aggregateMonthlyMetrics = (visitorRows = [], accommodationRows = []
     const key = monthKey(row.report_date)
     if (!key) continue
     const item = ensure(key)
-    item.dayTourVisitors += numberOrZero(row.total_visitors ?? row.total_guests)
+    item.dayTourVisitors += visitorTotal(row)
     item.visitorRowCount += 1
     if (row.establishment_id && row.report_date) {
       const submissionKey = `${row.establishment_id}|${row.report_date}`
