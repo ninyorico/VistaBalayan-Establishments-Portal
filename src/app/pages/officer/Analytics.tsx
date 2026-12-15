@@ -170,40 +170,41 @@ function ChartCallout({ viewBox, title, color, align = "center" }: ChartCalloutP
 
 function ElapsedYearComparisonPanel({ summary }: { summary: ElapsedYearComparisonSummary | null }) {
   if (!summary) return null;
-  const dateLabel = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  const metricValue = (value: number | null, suffix = "") => value == null ? "N/A" : `${value.toLocaleString()}${suffix}`;
+  const shortDate = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const metricValue = (value: number | null) => value == null ? "N/A" : value.toLocaleString();
   const coverageValue = (value: number | null) => value == null ? "N/A" : `${value.toFixed(1)}%`;
   const status = summary.isElapsedComparison
-    ? "Incomplete year (YTD) — equivalent elapsed reporting dates."
+    ? "Incomplete year (YTD)"
     : summary.selectedDays === summary.comparisonDays
-      ? "Completed calendar years — full reporting periods."
-      : "Completed calendar years — leap-day difference is retained.";
+      ? "Completed years"
+      : "Completed years — leap-day difference";
   const metrics = [
     { label: "Day-tour", current: summary.dayTour.selected, comparison: summary.dayTour.comparison },
     { label: "Accommodation", current: summary.accommodation.selected, comparison: summary.accommodation.comparison },
   ];
   return (
-    <section className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3 shadow-sm" aria-label="Equivalent elapsed-year comparison">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h4 className="text-sm font-semibold text-slate-900">Equivalent elapsed-year comparison</h4>
-          <p className="mt-1 text-xs text-slate-600">Selected: {dateLabel(summary.selectedStartDate)} – {dateLabel(summary.selectedEndDate)} ({summary.selectedDays} {summary.selectedDays === 1 ? "day" : "days"})</p>
-          <p className="text-xs text-slate-600">Comparison: {dateLabel(summary.comparisonStartDate)} – {dateLabel(summary.comparisonEndDate)} ({summary.comparisonDays} {summary.comparisonDays === 1 ? "day" : "days"} compared)</p>
-        </div>
-        <span className="inline-flex w-fit rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900">{status}</span>
-      </div>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        {metrics.map((metric) => (
-          <div key={metric.label} className="rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
-            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">{metric.label} reporting coverage</p>
-            <div className="mt-2 grid grid-cols-2 gap-3 text-xs text-slate-700">
-              <div><span className="block text-slate-500">Selected</span><strong className="block text-sm text-slate-900">{metricValue(metric.current.submittedReports)} / {metricValue(metric.current.expectedReports)}</strong><span>{coverageValue(metric.current.coveragePercent)} coverage</span></div>
-              <div><span className="block text-slate-500">Comparison</span><strong className="block text-sm text-slate-900">{metricValue(metric.comparison.submittedReports)} / {metricValue(metric.comparison.expectedReports)}</strong><span>{coverageValue(metric.comparison.coveragePercent)} coverage</span></div>
-            </div>
+    <section className="relative mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 px-2.5 py-2 shadow-sm sm:px-3" aria-label="Equivalent elapsed-year comparison">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h4 className="text-sm font-semibold text-slate-900">Equivalent elapsed-year comparison</h4>
+            <span className="text-[11px] font-semibold text-amber-800">• {status}</span>
           </div>
-        ))}
+          <p className="mt-0.5 text-[11px] text-slate-600">{shortDate(summary.selectedStartDate)}–{shortDate(summary.selectedEndDate)}, {summary.selectedStartDate.slice(0, 4)} vs. {shortDate(summary.comparisonStartDate)}–{shortDate(summary.comparisonEndDate)}, {summary.comparisonStartDate.slice(0, 4)} <span className="whitespace-nowrap">| {summary.selectedDays} / {summary.comparisonDays} days</span></p>
+        </div>
+        <div className="grid grid-cols-1 gap-x-4 gap-y-1 text-[11px] text-slate-700 sm:grid-cols-2 lg:min-w-[430px]">
+          {metrics.map((metric) => <div key={metric.label} className="whitespace-nowrap"><span className="font-semibold text-slate-600">{metric.label}:</span> {coverageValue(metric.current.coveragePercent)} vs. {coverageValue(metric.comparison.coveragePercent)}</div>)}
+        </div>
+        <details className="shrink-0 text-xs text-slate-700">
+          <summary className="cursor-pointer rounded-lg px-2 py-1 font-semibold text-slate-700 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-violet-500">Details</summary>
+          <div className="absolute right-2 top-full z-10 mt-1 w-[min(32rem,calc(100vw-2rem))] rounded-xl bg-white p-2.5 shadow-lg ring-1 ring-slate-200" role="region" aria-label="Elapsed-year reporting details">
+            <div className="grid gap-2 sm:grid-cols-2">
+              {metrics.map((metric) => <div key={`${metric.label}-details`}><p className="font-semibold text-slate-800">{metric.label}</p><p>Selected {summary.selectedStartDate.slice(0, 4)}: <strong>{metricValue(metric.current.submittedReports)} / {metricValue(metric.current.expectedReports)}</strong> ({coverageValue(metric.current.coveragePercent)})</p><p>Comparison {summary.comparisonStartDate.slice(0, 4)}: <strong>{metricValue(metric.comparison.submittedReports)} / {metricValue(metric.comparison.expectedReports)}</strong> ({coverageValue(metric.comparison.coveragePercent)})</p></div>)}
+            </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Coverage is submitted / expected required reports using eligible establishments, inclusive effective dates, and the same ranges used by chart totals. N/A means no reporting obligation was expected.</p>
+          </div>
+        </details>
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Submitted / expected required reports. Coverage uses eligible establishments, inclusive report dates, and the same effective ranges used by the chart and totals. N/A means no reporting obligation was expected.</p>
     </section>
   );
 }
